@@ -1,401 +1,102 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111111">
-  <title>STREAM242 - Vos abonnements numériques</title>
-  <style>
-    :root {
-      --bg: #111111;
-      --surface: #1d1d1d;
-      --surface2: #292929;
-      --red: #e50914;
-      --text: #ffffff;
-      --muted: #aaaaaa;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 18px 6%;
-      background: #080808;
-      border-bottom: 1px solid #292929;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-
-    .logo {
-      font-size: 23px;
-      font-weight: 900;
-      letter-spacing: 1px;
-    }
-
-    .logo span { color: var(--red); }
-
-    button {
-      border: none;
-      cursor: pointer;
-      font-weight: bold;
-      border-radius: 7px;
-      padding: 11px 16px;
-    }
-
-    .cart-button, .primary {
-      background: var(--red);
-      color: white;
-    }
-
-    .hero {
-      padding: 65px 7%;
-      background: linear-gradient(90deg, #111 15%, #260609 100%);
-    }
-
-    .hero h1 {
-      font-size: clamp(32px, 6vw, 54px);
-      margin: 0 0 15px;
-    }
-
-    .hero h1 span { color: var(--red); }
-
-    .hero p {
-      color: #cccccc;
-      max-width: 520px;
-      line-height: 1.6;
-    }
-
-    .section {
-      padding: 30px 6%;
-    }
-
-    .section h2 { margin-bottom: 20px; }
-
-    .search {
-      width: 100%;
-      padding: 14px;
-      background: var(--surface);
-      border: 1px solid #444;
-      border-radius: 8px;
-      color: white;
-      font-size: 15px;
-      margin-bottom: 18px;
-    }
-
-    .filters {
-      display: flex;
-      gap: 9px;
-      overflow-x: auto;
-      padding-bottom: 12px;
-    }
-
-    .filter {
-      background: var(--surface2);
-      color: white;
-      white-space: nowrap;
-    }
-
-    .filter.active { background: var(--red); }
-
-    .products {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 16px;
-    }
-
-    .product {
-      background: var(--surface);
-      border: 1px solid #303030;
-      border-radius: 12px;
-      padding: 18px;
-      transition: transform .2s;
-    }
-
-    .product:hover { transform: translateY(-4px); }
-
-    .product-icon {
-      height: 85px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 37px;
-      font-weight: bold;
-      background: #292929;
-      border-radius: 9px;
-      margin-bottom: 14px;
-    }
-
-    .product h3 { margin: 8px 0; }
-
-    .product p {
-      color: var(--muted);
-      font-size: 13px;
-      min-height: 32px;
-    }
-
-    .price {
-      color: #ff555d;
-      font-weight: bold;
-      margin: 12px 0;
-    }
-
-    .product button {
-      width: 100%;
-      background: var(--red);
-      color: white;
-    }
-
-    .empty {
-      color: var(--muted);
-      padding: 25px 0;
-    }
-
-    footer {
-      background: #080808;
-      color: var(--muted);
-      text-align: center;
-      padding: 25px;
-      margin-top: 40px;
-      font-size: 13px;
-    }
-
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: #000c;
-      z-index: 20;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .modal-content {
-      width: 100%;
-      max-width: 430px;
-      background: var(--surface);
-      border-radius: 12px;
-      padding: 22px;
-      max-height: 85vh;
-      overflow-y: auto;
-    }
-
-    .modal-content h2 { margin-top: 0; }
-
-    .cart-item {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 0;
-      border-bottom: 1px solid #444;
-    }
-
-    .close {
-      float: right;
-      background: #333;
-      color: white;
-    }
-
-    .checkout {
-      width: 100%;
-      margin-top: 15px;
-      background: var(--red);
-      color: white;
-    }
-
-    @media (max-width: 480px) {
-      header { padding: 15px 4%; }
-      .hero { padding: 45px 5%; }
-      .section { padding: 25px 5%; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STREAM242 — Logos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080808;color:#fff;font-family:Arial,sans-serif;padding:24px 16px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292929;padding-bottom:20px}
+.brand{font-size:23px;font-weight:900;letter-spacing:1px}
+.brand span{color:#e50914}
+.cart{border:1px solid #444;border-radius:30px;padding:10px 14px;font-size:12px}
+.hero{padding:38px 0 28px}
+.tag{color:#e50914;font-size:11px;letter-spacing:3px;font-weight:bold}
+h1{font-size:34px;line-height:1.12;margin:13px 0}
+h1 span{color:#e50914}
+.hero p{color:#999;font-size:14px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.card{background:linear-gradient(145deg,#1a1a1a,#101010);border:1px solid #292929;border-radius:17px;padding:17px 12px;min-height:170px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.logo{height:65px;width:100%;display:flex;align-items:center;justify-content:center;margin-bottom:13px}
+.logo svg{height:58px;width:90px;max-width:100%}
+.name{font-size:14px;font-weight:bold}
+.desc{font-size:11px;color:#888;margin-top:6px}
+.price{color:#e50914;font-size:12px;font-weight:bold;margin-top:12px}
+footer{text-align:center;color:#666;font-size:11px;margin-top:35px;letter-spacing:2px}
+</style>
 </head>
-
 <body>
-
 <header>
-  <div class="logo"><span>S</span>TREAM242</div>
-  <button class="cart-button" onclick="openCart()">
-    Panier (<span id="cartCount">0</span>)
-  </button>
+ <div class="brand">STREAM<span>242</span></div>
+ <div class="cart">PANIER · 0</div>
 </header>
-
 <section class="hero">
-  <h1>Le numérique,<br><span>à votre portée.</span></h1>
-  <p>
-    Retrouvez vos services et abonnements numériques préférés
-    sur une seule plateforme.
-  </p>
-  <button class="primary" onclick="document.getElementById('catalogue').scrollIntoView({behavior:'smooth'})">
-    Découvrir le catalogue
-  </button>
+ <div class="tag">TON UNIVERS DIGITAL</div>
+ <h1>Le digital.<br><span>En mieux.</span></h1>
+ <p>Retrouve tes services numériques préférés au même endroit.</p>
 </section>
-
-<section class="section" id="catalogue">
-  <h2>Notre catalogue</h2>
-
-  <input
-    class="search"
-    id="search"
-    type="search"
-    placeholder="Rechercher un service..."
-    oninput="renderProducts()"
-  >
-
-  <div class="filters">
-    <button class="filter active" onclick="setCategory('Tous',this)">Tout</button>
-    <button class="filter" onclick="setCategory('Streaming vidéo',this)">Streaming vidéo</button>
-    <button class="filter" onclick="setCategory('Musique',this)">Musique</button>
-    <button class="filter" onclick="setCategory('Outils premium',this)">Outils premium</button>
-    <button class="filter" onclick="setCategory('Divertissement',this)">Divertissement</button>
+<main class="grid">
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 100 65" aria-label="Netflix">
+    <path fill="#E50914" d="M17 5h17l24 43V5h16v55H57L33 17v43H17z"/>
+    <path fill="#B20710" d="M17 5h10v55H17z"/>
+    <path fill="#E50914" d="M61 5h13v55H61z"/>
+   </svg>
   </div>
-
-  <div class="products" id="products"></div>
-</section>
-
-<footer>
-  <strong>STREAM242</strong><br><br>
-  Votre espace d'abonnements numériques.<br>
-  © 2026 STREAM242 - Tous droits réservés.
-</footer>
-
-<div class="modal" id="cartModal" onclick="outsideClose(event)">
-  <div class="modal-content">
-    <button class="close" onclick="closeCart()">Fermer</button>
-    <h2>Mon panier</h2>
-    <div id="cartItems"></div>
-    <button class="checkout" onclick="checkout()">Continuer la commande</button>
+  <div class="name">Netflix</div><div class="desc">Films et séries</div><div class="price">Découvrir les offres</div>
+ </article>
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 110 65" aria-label="Disney Plus">
+    <path d="M8 24 Q55 -8 102 24" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="55" y="43" text-anchor="middle" fill="#fff" font-size="23" font-weight="bold">Disney</text>
+    <circle cx="91" cy="39" r="3" fill="#fff"/>
+    <path d="M92 43v12m-5-6h10" stroke="#fff" stroke-width="2"/>
+   </svg>
   </div>
-</div>
-
-<script>
-  // Remplacer par le numéro WhatsApp professionnel de STREAM242.
-  // Format international, sans + ni espaces.
-  const WHATSAPP_NUMBER = "";
-
-  const services = [
-    {id:1, name:"Netflix", category:"Streaming vidéo", icon:"N", description:"Films et séries en streaming"},
-    {id:2, name:"Disney+", category:"Streaming vidéo", icon:"D+", description:"Films et divertissements"},
-    {id:3, name:"YouTube Premium", category:"Streaming vidéo", icon:"▶", description:"Une expérience YouTube premium"},
-    {id:4, name:"Spotify", category:"Musique", icon:"♫", description:"Musique et podcasts"},
-    {id:5, name:"Apple Music", category:"Musique", icon:"♪", description:"Votre musique préférée"},
-    {id:6, name:"Canva Pro", category:"Outils premium", icon:"C", description:"Création graphique et design"}
-  ];
-
-  let category = "Tous";
-  let cart = [];
-
-  function renderProducts() {
-    const search = document.getElementById("search").value.toLowerCase();
-
-    const filtered = services.filter(service => {
-      const matchesCategory = category === "Tous" || service.category === category;
-      const matchesSearch = service.name.toLowerCase().includes(search);
-      return matchesCategory && matchesSearch;
-    });
-
-    const container = document.getElementById("products");
-
-    if (!filtered.length) {
-      container.innerHTML = '<p class="empty">Aucun service trouvé.</p>';
-      return;
-    }
-
-    container.innerHTML = filtered.map(service => `
-      <div class="product">
-        <div class="product-icon">${service.icon}</div>
-        <h3>${service.name}</h3>
-        <p>${service.description}</p>
-        <div class="price">Prix sur demande</div>
-        <button onclick="addToCart(${service.id})">Ajouter au panier</button>
-      </div>
-    `).join("");
-  }
-
-  function setCategory(value, button) {
-    category = value;
-    document.querySelectorAll(".filter").forEach(item => item.classList.remove("active"));
-    button.classList.add("active");
-    renderProducts();
-  }
-
-  function addToCart(id) {
-    const service = services.find(item => item.id === id);
-    if (!cart.some(item => item.id === id)) {
-      cart.push(service);
-    }
-    updateCart();
-  }
-
-  function removeFromCart(id) {
-    cart = cart.filter(item => item.id !== id);
-    updateCart();
-  }
-
-  function updateCart() {
-    document.getElementById("cartCount").textContent = cart.length;
-
-    const container = document.getElementById("cartItems");
-
-    if (!cart.length) {
-      container.innerHTML = '<p class="empty">Votre panier est vide.</p>';
-      return;
-    }
-
-    container.innerHTML = cart.map(item => `
-      <div class="cart-item">
-        <span>${item.name}</span>
-        <button onclick="removeFromCart(${item.id})">Retirer</button>
-      </div>
-    `).join("");
-  }
-
-  function openCart() {
-    updateCart();
-    document.getElementById("cartModal").style.display = "flex";
-  }
-
-  function closeCart() {
-    document.getElementById("cartModal").style.display = "none";
-  }
-
-  function outsideClose(event) {
-    if (event.target.id === "cartModal") closeCart();
-  }
-
-  function checkout() {
-    if (!cart.length) {
-      alert("Votre panier est vide.");
-      return;
-    }
-
-    if (!WHATSAPP_NUMBER) {
-      alert("Le panier fonctionne ! Il faudra configurer le numéro WhatsApp de STREAM242 pour recevoir les commandes.");
-      return;
-    }
-
-    const names = cart.map(item => "- " + item.name).join("\n");
-    const message = "Bonjour STREAM242, je souhaite obtenir des informations sur ces services :\n\n" + names;
-
-    window.open(
-      "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message),
-      "_blank"
-    );
-  }
-
-  renderProducts();
-  updateCart();
-</script>
-
+  <div class="name">Disney+</div><div class="desc">Films et divertissement</div><div class="price">Découvrir les offres</div>
+ </article>
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 100 65" aria-label="YouTube">
+    <rect x="8" y="9" width="84" height="47" rx="13" fill="#FF0033"/>
+    <path d="M43 20L65 32.5 43 45z" fill="#fff"/>
+   </svg>
+  </div>
+  <div class="name">YouTube Premium</div><div class="desc">Vidéos sans publicité</div><div class="price">Découvrir les offres</div>
+ </article>
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 100 65" aria-label="Spotify">
+    <circle cx="50" cy="32" r="28" fill="#1ED760"/>
+    <path d="M29 23Q50 15 72 27M32 33Q51 26 69 36M36 42Q51 37 64 45" fill="none" stroke="#101010" stroke-width="4" stroke-linecap="round"/>
+   </svg>
+  </div>
+  <div class="name">Spotify</div><div class="desc">Musique en streaming</div><div class="price">Découvrir les offres</div>
+ </article>
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 100 65" aria-label="Apple Music">
+    <defs><linearGradient id="am" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FA243C"/><stop offset="1" stop-color="#C12BCE"/></linearGradient></defs>
+    <path d="M57 9v37a10 10 0 1 1-7-9V18l30-7v29a10 10 0 1 1-7-9V9z" fill="url(#am)"/>
+   </svg>
+  </div>
+  <div class="name">Apple Music</div><div class="desc">Musique et playlists</div><div class="price">Découvrir les offres</div>
+ </article>
+ <article class="card">
+  <div class="logo">
+   <svg viewBox="0 0 100 65" aria-label="Canva">
+    <defs><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00C4CC"/><stop offset="1" stop-color="#7D2AE8"/></linearGradient></defs>
+    <circle cx="50" cy="32" r="29" fill="url(#cv)"/>
+    <text x="50" y="44" text-anchor="middle" fill="white" font-family="Georgia,serif" font-style="italic" font-size="40">C</text>
+   </svg>
+  </div>
+  <div class="name">Canva Pro</div><div class="desc">Création graphique</div><div class="price">Découvrir les offres</div>
+ </article>
+</main>
+<footer>STREAM242 · TON DIGITAL, SANS FRONTIÈRES</footer>
 </body>
 </html>
