@@ -11,67 +11,222 @@ body{margin:0;background:#080808;color:#fff;font-family:Arial,sans-serif;padding
 header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292929;padding-bottom:20px}
 .brand{font-size:23px;font-weight:900;letter-spacing:1px}
 .brand span{color:#e50914}
-.cart{border:1px solid #444;border-radius:30px;padding:10px 14px;font-size:12px}
+.cart{border:1px solid #444;border-radius:30px;padding:10px 14px;font-size:12px;cursor:pointer;background:#111;color:#fff}
 .hero{padding:38px 0 28px}
 .tag{color:#e50914;font-size:11px;letter-spacing:3px;font-weight:bold}
 h1{font-size:34px;line-height:1.12;margin:13px 0}
 h1 span{color:#e50914}
 .hero p{color:#999;font-size:14px;line-height:1.6}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-.card{background:linear-gradient(145deg,#1a1a1a,#101010);border:1px solid #292929;border-radius:17px;padding:17px 12px;min-height:170px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.card{background:linear-gradient(145deg,#1a1a1a,#101010);border:1px solid #292929;border-radius:17px;padding:17px 12px;min-height:170px;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;transition:.2s}
+.card:hover{border-color:#e50914;transform:translateY(-2px)}
 .logo{height:65px;width:100%;display:flex;align-items:center;justify-content:center;margin-bottom:13px}
 .logo svg{height:58px;width:90px;max-width:100%}
 .name{font-size:14px;font-weight:bold}
 .desc{font-size:11px;color:#888;margin-top:6px}
 .price{color:#e50914;font-size:12px;font-weight:bold;margin-top:12px}
 footer{text-align:center;color:#666;font-size:11px;margin-top:35px;letter-spacing:2px}
+
+/* Fenêtres */
+.overlay{display:none;position:fixed;inset:0;background:#000d;z-index:10;align-items:center;justify-content:center;padding:18px}
+.overlay.show{display:flex}
+.modal{width:100%;max-width:420px;max-height:85vh;overflow:auto;background:#151515;border:1px solid #383838;border-radius:20px;padding:22px;position:relative}
+.close{position:absolute;right:15px;top:13px;background:#292929;color:#fff;border:0;border-radius:50%;width:32px;height:32px;font-size:20px;cursor:pointer}
+.modal h2{font-size:23px;margin:12px 35px 8px 0}
+.modal p{color:#aaa;font-size:13px;line-height:1.5}
+.plans{display:grid;gap:10px;margin:20px 0}
+.plan{background:#202020;border:1px solid #383838;border-radius:12px;padding:14px}
+.plan strong{font-size:13px}
+.plan small{display:block;color:#999;margin-top:5px}
+.plan select{width:100%;margin-top:12px;background:#111;color:white;border:1px solid #555;border-radius:8px;padding:11px}
+.action{width:100%;border:0;border-radius:10px;padding:15px;background:#e50914;color:white;font-weight:bold;font-size:14px;cursor:pointer}
+.action:active{transform:scale(.98)}
+.secondary{background:#292929;margin-top:9px}
+.cart-item{border-bottom:1px solid #333;padding:14px 0;font-size:13px}
+.remove{float:right;background:none;color:#e50914;border:0;cursor:pointer}
+.empty{padding:25px 0;text-align:center;color:#999}
+.total{display:flex;justify-content:space-between;padding:17px 0;font-weight:bold}
+.notice{font-size:11px!important;color:#777!important;margin-top:14px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#242424;border:1px solid #555;color:white;padding:13px 18px;border-radius:10px;font-size:13px;display:none;z-index:20;max-width:90%;text-align:center}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:850px}.hero,.grid,header,footer{max-width:850px;margin-left:auto;margin-right:auto}}
 </style>
 </head>
 <body>
+
 <header>
  <div class="brand">STREAM<span>242</span></div>
- <div class="cart">PANIER · 0</div>
+ <button class="cart" id="cartButton">PANIER · <span id="cartCount">0</span></button>
 </header>
+
 <section class="hero">
  <div class="tag">TON UNIVERS DIGITAL</div>
  <h1>Le digital.<br><span>En mieux.</span></h1>
  <p>Retrouve tes services numériques préférés au même endroit.</p>
 </section>
+
 <main class="grid">
- <article class="card">
+
+ <article class="card" data-service="Netflix" data-desc="Films et séries">
   <div class="logo"><svg viewBox="0 0 100 65" aria-label="Netflix"><path fill="#E50914" d="M17 5h17l24 43V5h16v55H57L33 17v43H17z"/><path fill="#B20710" d="M17 5h10v55H17z"/><path fill="#E50914" d="M61 5h13v55H61z"/></svg></div>
   <div class="name">Netflix</div><div class="desc">Films et séries</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
+
+ <article class="card" data-service="Disney+" data-desc="Films et divertissement">
   <div class="logo"><svg viewBox="0 0 110 65" aria-label="Disney Plus"><path d="M8 24 Q55 -8 102 24" fill="none" stroke="#fff" stroke-width="2"/><text x="55" y="43" text-anchor="middle" fill="#fff" font-size="23" font-weight="bold">Disney</text><circle cx="91" cy="39" r="3" fill="#fff"/><path d="M92 43v12m-5-6h10" stroke="#fff" stroke-width="2"/></svg></div>
   <div class="name">Disney+</div><div class="desc">Films et divertissement</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
+
+ <article class="card" data-service="YouTube Premium" data-desc="Vidéos sans publicité">
   <div class="logo"><svg viewBox="0 0 100 65" aria-label="YouTube"><rect x="8" y="9" width="84" height="47" rx="13" fill="#FF0033"/><path d="M43 20L65 32.5 43 45z" fill="#fff"/></svg></div>
   <div class="name">YouTube Premium</div><div class="desc">Vidéos sans publicité</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
+
+ <article class="card" data-service="Spotify" data-desc="Musique en streaming">
   <div class="logo"><svg viewBox="0 0 100 65" aria-label="Spotify"><circle cx="50" cy="32" r="28" fill="#1ED760"/><path d="M29 23Q50 15 72 27M32 33Q51 26 69 36M36 42Q51 37 64 45" fill="none" stroke="#101010" stroke-width="4" stroke-linecap="round"/></svg></div>
   <div class="name">Spotify</div><div class="desc">Musique en streaming</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
+
+ <article class="card" data-service="Apple Music" data-desc="Musique et playlists">
   <div class="logo"><svg viewBox="0 0 100 65" aria-label="Apple Music"><defs><linearGradient id="am" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FA243C"/><stop offset="1" stop-color="#C12BCE"/></linearGradient></defs><path d="M57 9v37a10 10 0 1 1-7-9V18l30-7v29a10 10 0 1 1-7-9V9z" fill="url(#am)"/></svg></div>
   <div class="name">Apple Music</div><div class="desc">Musique et playlists</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
+
+ <article class="card" data-service="Canva Pro" data-desc="Création graphique">
   <div class="logo"><svg viewBox="0 0 100 65" aria-label="Canva"><defs><linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00C4CC"/><stop offset="1" stop-color="#7D2AE8"/></linearGradient></defs><circle cx="50" cy="32" r="29" fill="url(#cv)"/><text x="50" y="44" text-anchor="middle" fill="white" font-family="Georgia,serif" font-style="italic" font-size="40">C</text></svg></div>
   <div class="name">Canva Pro</div><div class="desc">Création graphique</div><div class="price">Découvrir les offres</div>
  </article>
- <article class="card">
-  <div class="logo">
-   <svg viewBox="0 0 120 65" aria-label="Prime Video">
-    <text x="60" y="29" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="21" font-weight="bold">prime video</text>
-    <path d="M28 39 Q60 58 91 38 M82 37l10 1-4 9" fill="none" stroke="#00A8E1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-   </svg>
-  </div>
+
+ <article class="card" data-service="Prime Video" data-desc="Films et séries en streaming">
+  <div class="logo"><svg viewBox="0 0 120 65" aria-label="Prime Video"><text x="60" y="29" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="21" font-weight="bold">prime video</text><path d="M28 39 Q60 58 91 38 M82 37l10 1-4 9" fill="none" stroke="#00A8E1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <div class="name">Prime Video</div><div class="desc">Films et séries en streaming</div><div class="price">Découvrir les offres</div>
  </article>
+
 </main>
+
 <footer>STREAM242 · TON DIGITAL, SANS FRONTIÈRES</footer>
+
+<div class="overlay" id="overlay">
+ <section class="modal">
+  <button class="close" id="closeModal" aria-label="Fermer">×</button>
+  <div class="tag" id="modalTag">DÉCOUVRIR LE SERVICE</div>
+  <h2 id="modalTitle"></h2>
+  <p id="modalDesc"></p>
+  <div id="modalContent"></div>
+ </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const overlay=document.getElementById("overlay");
+const modalTitle=document.getElementById("modalTitle");
+const modalDesc=document.getElementById("modalDesc");
+const modalContent=document.getElementById("modalContent");
+const cartCount=document.getElementById("cartCount");
+const toast=document.getElementById("toast");
+
+let cart=[];
+
+function showToast(message){
+ toast.textContent=message;
+ toast.style.display="block";
+ clearTimeout(window.toastTimer);
+ window.toastTimer=setTimeout(()=>toast.style.display="none",2300);
+}
+function openModal(){overlay.classList.add("show")}
+function closeModal(){overlay.classList.remove("show")}
+
+document.getElementById("closeModal").addEventListener("click",closeModal);
+overlay.addEventListener("click",e=>{
+ if(e.target===overlay)closeModal();
+});
+
+function updateCartCount(){
+ cartCount.textContent=cart.length;
+}
+
+document.querySelectorAll(".card").forEach(card=>{
+ card.addEventListener("click",()=>{
+  const service=card.dataset.service;
+  modalTitle.textContent=service;
+  modalDesc.textContent=card.dataset.desc+". Choisis la durée de ton abonnement.";
+  document.getElementById("modalTag").textContent="DÉCOUVRIR LE SERVICE";
+
+  modalContent.innerHTML=`
+   <div class="plans">
+    <div class="plan">
+     <strong>1 mois</strong>
+     <small>Formule mensuelle · Prix à définir</small>
+    </div>
+    <div class="plan">
+     <strong>3 mois</strong>
+     <small>Formule trimestrielle · Prix à définir</small>
+    </div>
+    <div class="plan">
+     <strong>12 mois</strong>
+     <small>Formule annuelle · Prix à définir</small>
+    </div>
+   </div>
+   <label for="duration" style="font-size:13px">Durée souhaitée :</label>
+   <select id="duration">
+    <option value="1 mois">1 mois</option>
+    <option value="3 mois">3 mois</option>
+    <option value="12 mois">12 mois</option>
+   </select>
+   <button class="action" id="addCart">AJOUTER AU PANIER</button>
+   <p class="notice">Tarifs à définir. Aucun paiement n'est effectué à cette étape.</p>`;
+
+  document.getElementById("addCart").addEventListener("click",()=>{
+   const duration=document.getElementById("duration").value;
+   cart.push({service,duration});
+   updateCartCount();
+   closeModal();
+   showToast(service+" ajouté au panier !");
+  });
+
+  openModal();
+ });
+});
+
+function displayCart(){
+ document.getElementById("modalTag").textContent="TON PANIER";
+ modalTitle.textContent="Mon panier";
+ modalDesc.textContent="Retrouve ici les formules que tu as sélectionnées.";
+
+ if(cart.length===0){
+  modalContent.innerHTML='<div class="empty">Ton panier est encore vide.</div>';
+ }else{
+  modalContent.innerHTML=cart.map((item,index)=>`
+   <div class="cart-item">
+    <strong>${item.service}</strong>
+    <span style="color:#aaa"> · ${item.duration}</span>
+    <button class="remove" data-remove="${index}">Retirer</button>
+   </div>`).join("")+
+   `<div class="total"><span>Nombre de formules</span><span>${cart.length}</span></div>
+   <button class="action" id="continueShopping">CONTINUER MES ACHATS</button>
+   <button class="action secondary" id="clearCart">VIDER LE PANIER</button>
+   <p class="notice">Le paiement et la commande seront ajoutés dans une prochaine étape.</p>`;
+
+  modalContent.querySelectorAll("[data-remove]").forEach(button=>{
+   button.addEventListener("click",()=>{
+    cart.splice(Number(button.dataset.remove),1);
+    updateCartCount();
+    displayCart();
+   });
+  });
+
+  document.getElementById("continueShopping").addEventListener("click",closeModal);
+  document.getElementById("clearCart").addEventListener("click",()=>{
+   cart=[];
+   updateCartCount();
+   displayCart();
+   showToast("Panier vidé.");
+  });
+ }
+ openModal();
+}
+
+document.getElementById("cartButton").addEventListener("click",displayCart);
+</script>
 </body>
 </html>
