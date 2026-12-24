@@ -1,1 +1,661 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#171323">
+  <meta name="description" content="STREAM242 - Vos abonnements, en toute simplicité.">
+  <title>STREAM242 — Vos abonnements, en toute simplicité</title>
+
+  <style>
+    :root {
+      --bg: #171323;
+      --surface: #241c35;
+      --surface2: #302544;
+      --text: #ffffff;
+      --muted: #aaa1ba;
+      --purple: #925cff;
+      --border: rgba(255,255,255,.09);
+    }
+
+    body.light {
+      --bg: #f5f2fa;
+      --surface: #ffffff;
+      --surface2: #eee8f8;
+      --text: #211a30;
+      --muted: #756c83;
+      --purple: #7840e8;
+      --border: rgba(30,20,50,.10);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background .25s, color .25s;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .container {
+      width: min(1120px, 92%);
+      margin: auto;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .navbar {
+      min-height: 75px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #a77aff, #7135df);
+      color: white;
+      font-size: 22px;
+    }
+
+    .logo span:last-child {
+      color: var(--purple);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-btn, .login-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .login-btn {
+      background: var(--purple);
+      color: white;
+      border: none;
+      font-weight: bold;
+    }
+
+    .hero {
+      padding: 65px 0 50px;
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 35px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      color: var(--purple);
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: clamp(36px, 6vw, 59px);
+      line-height: 1.08;
+      margin-bottom: 20px;
+    }
+
+    h1 span {
+      color: var(--purple);
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+      max-width: 520px;
+    }
+
+    .hero-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .primary-btn, .secondary-btn {
+      border: none;
+      border-radius: 11px;
+      padding: 14px 20px;
+      font-weight: bold;
+    }
+
+    .primary-btn {
+      background: var(--purple);
+      color: white;
+    }
+
+    .secondary-btn {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .hero-card {
+      background: linear-gradient(145deg, #39265d, #21182f);
+      border: 1px solid rgba(255,255,255,.12);
+      padding: 28px;
+      border-radius: 22px;
+      min-height: 240px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 20px 60px rgba(0,0,0,.18);
+    }
+
+    .hero-card small {
+      color: #c7b5e8;
+      letter-spacing: 1px;
+    }
+
+    .hero-card h2 {
+      color: white;
+      font-size: 27px;
+      margin: 15px 0;
+    }
+
+    .hero-card p {
+      color: #d0c4e3;
+      font-size: 14px;
+    }
+
+    .hero-symbol {
+      font-size: 50px;
+      text-align: right;
+    }
+
+    section {
+      padding: 35px 0;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+
+    .section-heading h2 {
+      font-size: 25px;
+      margin-bottom: 7px;
+    }
+
+    .section-heading p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .search-box {
+      width: 100%;
+      max-width: 350px;
+      padding: 13px 15px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      outline: none;
+    }
+
+    .categories {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 23px;
+    }
+
+    .category-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 30px;
+      padding: 10px 16px;
+      font-size: 13px;
+    }
+
+    .category-btn.active {
+      background: var(--purple);
+      color: white;
+      border-color: var(--purple);
+    }
+
+    .services {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 17px;
+    }
+
+    .service-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      padding: 20px;
+      transition: transform .2s, border .2s;
+    }
+
+    .service-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--purple);
+    }
+
+    .service-icon {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      background: var(--surface2);
+      border-radius: 13px;
+      font-size: 23px;
+      margin-bottom: 16px;
+    }
+
+    .service-card h3 {
+      margin-bottom: 8px;
+      font-size: 17px;
+    }
+
+    .service-card p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 40px;
+    }
+
+    .service-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 19px;
+      gap: 10px;
+    }
+
+    .service-bottom span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .service-bottom button {
+      background: var(--purple);
+      border: none;
+      color: white;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .empty {
+      display: none;
+      color: var(--muted);
+      padding: 25px 0;
+      text-align: center;
+      grid-column: 1 / -1;
+    }
+
+    .advantages {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin: 20px 0 45px;
+    }
+
+    .advantage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 20px;
+    }
+
+    .advantage strong {
+      display: block;
+      margin: 10px 0 7px;
+    }
+
+    .advantage p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 27px 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .notice {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 14px 18px;
+      border-radius: 12px;
+      width: max-content;
+      max-width: 90%;
+      z-index: 20;
+      box-shadow: 0 8px 30px rgba(0,0,0,.25);
+      font-size: 14px;
+    }
+
+    @media (max-width: 750px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding-top: 45px;
+      }
+
+      .hero-card {
+        min-height: 190px;
+      }
+
+      .services {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .advantages {
+        grid-template-columns: 1fr;
+      }
+
+      .section-heading {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .search-box {
+        max-width: none;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .services {
+        grid-template-columns: 1fr;
+      }
+
+      .logo {
+        font-size: 17px;
+      }
+
+      .theme-btn, .login-btn {
+        padding: 9px 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="container navbar">
+      <div class="logo">
+        <div class="logo-icon">S</div>
+        <div>STREAM<span>242</span></div>
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-btn" id="themeBtn" aria-label="Changer de thème">☀️</button>
+        <button class="login-btn" onclick="showNotice('L’espace client sera activé dans une prochaine étape.')">
+          Connexion
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">BIENVENUE SUR STREAM242</div>
+        <h1>Vos abonnements,<br><span>en toute simplicité.</span></h1>
+        <p>
+          Retrouvez vos services numériques préférés au même endroit.
+          Découvrez les offres, passez vos commandes et suivez vos abonnements
+          simplement depuis votre téléphone.
+        </p>
+
+        <div class="hero-buttons">
+          <button class="primary-btn" onclick="document.getElementById('catalogue').scrollIntoView({behavior:'smooth'})">
+            Découvrir les services
+          </button>
+          <button class="secondary-btn" onclick="showNotice('Votre espace client arrive bientôt.')">
+            Mon espace client
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <div>
+          <small>STREAM242 · CONGO</small>
+          <h2>Le numérique,<br>plus accessible.</h2>
+          <p>Une plateforme pensée pour simplifier vos abonnements.</p>
+        </div>
+        <div class="hero-symbol">✦</div>
+      </div>
+    </div>
+
+    <section id="catalogue">
+      <div class="section-heading">
+        <div>
+          <h2>Notre catalogue</h2>
+          <p>Explorez les différentes catégories de services.</p>
+        </div>
+        <input
+          class="search-box"
+          id="searchInput"
+          type="search"
+          placeholder="Rechercher un service..."
+          aria-label="Rechercher un service"
+        >
+      </div>
+
+      <div class="categories">
+        <button class="category-btn active" data-category="all">Tout</button>
+        <button class="category-btn" data-category="video">Streaming vidéo</button>
+        <button class="category-btn" data-category="music">Musique</button>
+        <button class="category-btn" data-category="tools">Outils premium</button>
+        <button class="category-btn" data-category="fun">Divertissement</button>
+      </div>
+
+      <div class="services" id="services">
+        <article class="service-card" data-category="video">
+          <div class="service-icon">🎬</div>
+          <h3>Streaming vidéo</h3>
+          <p>Retrouvez des services de films et de séries.</p>
+          <div class="service-bottom">
+            <span>Offres à découvrir</span>
+            <button onclick="showNotice('Les offres vidéo seront bientôt disponibles.')">Voir les offres</button>
+          </div>
+        </article>
+
+        <article class="service-card" data-category="music">
+          <div class="service-icon">🎵</div>
+          <h3>Musique</h3>
+          <p>Profitez de vos plateformes musicales préférées.</p>
+          <div class="service-bottom">
+            <span>Offres à découvrir</span>
+            <button onclick="showNotice('Les offres musique seront bientôt disponibles.')">Voir les offres</button>
+          </div>
+        </article>
+
+        <article class="service-card" data-category="tools">
+          <div class="service-icon">💻</div>
+          <h3>Outils premium</h3>
+          <p>Des outils numériques pour travailler et créer.</p>
+          <div class="service-bottom">
+            <span>Offres à découvrir</span>
+            <button onclick="showNotice('Les offres outils seront bientôt disponibles.')">Voir les offres</button>
+          </div>
+        </article>
+
+        <article class="service-card" data-category="fun">
+          <div class="service-icon">🎮</div>
+          <h3>Divertissement</h3>
+          <p>Découvrez davantage de services pour vos loisirs.</p>
+          <div class="service-bottom">
+            <span>Offres à découvrir</span>
+            <button onclick="showNotice('Les offres divertissement seront bientôt disponibles.')">Voir les offres</button>
+          </div>
+        </article>
+
+        <div class="empty" id="emptyMessage">
+          Aucun service ne correspond à votre recherche.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-heading">
+        <div>
+          <h2>Pourquoi STREAM242 ?</h2>
+          <p>Une expérience simple, claire et pratique.</p>
+        </div>
+      </div>
+
+      <div class="advantages">
+        <div class="advantage">
+          <div>⚡</div>
+          <strong>Simple et rapide</strong>
+          <p>Retrouvez vos services et vos commandes dans un seul espace.</p>
+        </div>
+
+        <div class="advantage">
+          <div>📱</div>
+          <strong>Pensé pour vous</strong>
+          <p>Une plateforme accessible depuis votre téléphone ou ordinateur.</p>
+        </div>
+
+        <div class="advantage">
+          <div>🤝</div>
+          <strong>Accompagnement</strong>
+          <p>Un suivi de vos commandes et une assistance à chaque étape.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="logo" style="justify-content:center; margin-bottom:12px;">
+        <div class="logo-icon">S</div>
+        <div>STREAM<span>242</span></div>
+      </div>
+      <p>Vos abonnements, en toute simplicité.</p>
+      <p style="margin-top:10px;">© <span id="year"></span> STREAM242. Tous droits réservés.</p>
+    </div>
+  </footer>
+
+  <div class="notice" id="notice"></div>
+
+  <script>
+    const themeBtn = document.getElementById("themeBtn");
+
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      themeBtn.textContent =
+        document.body.classList.contains("light") ? "🌙" : "☀️";
+    });
+
+    let selectedCategory = "all";
+
+    const categoryButtons = document.querySelectorAll(".category-btn");
+    const searchInput = document.getElementById("searchInput");
+    const serviceCards = document.querySelectorAll(".service-card");
+    const emptyMessage = document.getElementById("emptyMessage");
+
+    function filterServices() {
+      const search = searchInput.value.toLowerCase();
+      let visibleCount = 0;
+
+      serviceCards.forEach(card => {
+        const category = card.dataset.category;
+        const content = card.textContent.toLowerCase();
+
+        const categoryMatch =
+          selectedCategory === "all" || category === selectedCategory;
+
+        const searchMatch = content.includes(search);
+        const visible = categoryMatch && searchMatch;
+
+        card.style.display = visible ? "block" : "none";
+
+        if (visible) visibleCount++;
+      });
+
+      emptyMessage.style.display = visibleCount === 0 ? "block" : "none";
+    }
+
+    categoryButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        categoryButtons.forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        selectedCategory = button.dataset.category;
+        filterServices();
+      });
+    });
+
+    searchInput.addEventListener("input", filterServices);
+
+    let noticeTimeout;
+
+    function showNotice(message) {
+      const notice = document.getElementById("notice");
+      notice.textContent = message;
+      notice.style.display = "block";
+
+      clearTimeout(noticeTimeout);
+      noticeTimeout = setTimeout(() => {
+        notice.style.display = "none";
+      }, 3000);
+    }
+
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
+
