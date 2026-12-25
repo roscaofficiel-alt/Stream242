@@ -767,6 +767,9 @@ export default {
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
           const stockProfileId=String(body.stockProfileId||"").trim();
           let reservedProfile=null;
+          await ensureStockTables(env);
+          const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
+          if(Number(serviceStock?.total||0)>0&&!stockProfileId)return json({error:"Choisis un profil disponible dans le stock avant d'activer cet abonnement."},409);
           if(stockProfileId){
             await ensureStockTables(env);
             const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
@@ -1110,9 +1113,19 @@ total: subscriptions.length,
           };
         });
 
+        await ensureStockTables(env);
+        const stockRows=await env.DB.prepare(`
+          SELECT p.id AS profile_id,p.profile_label,a.service_id,a.account_label
+          FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id
+          WHERE p.status='available'
+          ORDER BY a.service_id,a.account_label,p.created_at
+        `).all();
+        const stockCounts=await env.DB.prepare("SELECT service_id,COUNT(*) AS total FROM stock_accounts GROUP BY service_id").all();
         return json({
           success: true,
-          orders
+          orders,
+          availableStockProfiles:(stockRows.results||[]).map(row=>({id:row.profile_id,profileLabel:row.profile_label,serviceId:row.service_id,accountLabel:row.account_label})),
+          stockServices:(stockCounts.results||[]).map(row=>({serviceId:row.service_id,accountsCount:Number(row.total||0)}))
         });
 
       } catch (error) {
