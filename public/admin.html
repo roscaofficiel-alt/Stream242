@@ -119,6 +119,23 @@ label{font-size:13px;color:#ccc}
 @media(max-width:380px){
   .tracking,.subscription-grid{grid-template-columns:1fr}
 }
+
+/* MODULE FINANCES */
+.finance-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+.finance-stat,.finance-panel{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);padding:18px;border-radius:11px}
+.finance-stat small{color:var(--muted);font-size:11px}
+.finance-stat strong{display:block;font-size:22px;margin-top:9px;overflow-wrap:anywhere}
+.finance-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.finance-panel h2{margin:0 0 14px}
+.finance-panel input,.finance-panel select{width:100%;padding:13px;margin:7px 0 14px;background:#080808;border:1px solid #333;border-radius:8px;color:white;font-size:15px}
+.finance-panel button{width:100%}
+.finance-entry{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;background:#171717;border:1px solid #303030;border-radius:9px;margin:9px 0}
+.finance-entry small{display:block;color:#999;margin-top:5px}
+.finance-entry strong{color:#fff}
+.finance-delete{background:#292929;border:1px solid #555;padding:9px 12px;flex-shrink:0}
+.finance-error{color:#ff7777;font-size:12px;margin:8px 0}
+@media(max-width:650px){.finance-stats,.finance-grid{grid-template-columns:1fr}.finance-entry{align-items:flex-start}}
+
 </style>
 </head>
 <body>
@@ -156,6 +173,7 @@ label{font-size:13px;color:#ccc}
     <nav class="nav-sections">
       <button id="ordersTab" class="active" type="button">Commandes</button>
       <button id="subscriptionsTab" type="button">Abonnements</button>
+      <button id="financeTab" type="button">Finances</button>
     </nav>
 
     <section id="ordersSection">
@@ -227,6 +245,34 @@ label{font-size:13px;color:#ccc}
         L'envoi automatique de rappels WhatsApp sera ajouté avec la connexion
         à un fournisseur WhatsApp.
       </p>
+    </section>
+
+    <section id="financeSection" class="hidden">
+      <div class="topline"><div><h1>Finances</h1><p>Suivi des recettes, achats fournisseurs et dépenses</p></div><button id="refreshFinanceBtn" class="secondary">Actualiser</button></div>
+      <div class="finance-stats">
+        <div class="finance-stat"><small>RECETTES CONFIRMÉES</small><strong id="financeRevenue">0 FCFA</strong></div>
+        <div class="finance-stat"><small>ACHATS FOURNISSEURS</small><strong id="financeSuppliers">0 FCFA</strong></div>
+        <div class="finance-stat"><small>DÉPENSES FONCTIONNELLES</small><strong id="financeExpenses">0 FCFA</strong></div>
+        <div class="finance-stat"><small>TOTAL DES COÛTS</small><strong id="financeCosts">0 FCFA</strong></div>
+        <div class="finance-stat"><small>RÉSULTAT</small><strong id="financeProfit">0 FCFA</strong></div>
+      </div>
+      <div class="finance-grid">
+        <div class="finance-panel"><h2>Achats fournisseurs</h2><form id="supplierForm">
+          <label>Nom du fournisseur</label><input name="vendor" required maxlength="120" placeholder="Nom du fournisseur">
+          <label>Description de l'achat</label><input name="description" required maxlength="180" placeholder="Produits ou services achetés">
+          <label>Montant (FCFA)</label><input name="amount" type="number" min="1" step="1" required>
+          <label>Date de l'achat</label><input name="date" type="date" required>
+          <div class="finance-error" id="supplierError"></div><button type="submit">Enregistrer l'achat</button>
+        </form></div>
+        <div class="finance-panel"><h2>Dépenses fonctionnelles</h2><form id="expenseForm">
+          <label>Catégorie</label><select name="category" required><option value="">Choisir une catégorie</option><option>Électricité</option><option>Internet</option><option>Transport</option><option>Loyer</option><option>Marketing</option><option>Frais bancaires</option><option>Autre</option></select>
+          <label>Description</label><input name="description" required maxlength="180" placeholder="Détail de la dépense">
+          <label>Montant (FCFA)</label><input name="amount" type="number" min="1" step="1" required>
+          <label>Date de la dépense</label><input name="date" type="date" required>
+          <div class="finance-error" id="expenseError"></div><button type="submit">Enregistrer la dépense</button>
+        </form></div>
+      </div>
+      <h2>Historique financier</h2><div id="financeEntries"></div><div id="financeError" class="finance-error"></div>
     </section>
   </section>
 </main>
@@ -609,17 +655,83 @@ async function loadSubscriptions(){
   }
 }
 
-function showSection(name){
-  const orders=name==="orders";
-  document.getElementById("ordersSection").classList.toggle("hidden",!orders);
-  document.getElementById("subscriptionsSection").classList.toggle("hidden",orders);
-  document.getElementById("ordersTab").classList.toggle("active",orders);
-  document.getElementById("subscriptionsTab").classList.toggle("active",!orders);
-  if(!orders)loadSubscriptions();
+
+function setFinanceDates(){
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+  document.querySelectorAll('#financeSection input[type="date"]').forEach(input=>{if(!input.value)input.value=today;});
+}
+function renderFinance(data){
+  const x=data.summary||{};
+  document.getElementById("financeRevenue").textContent=formatMoney(x.revenue);
+  document.getElementById("financeSuppliers").textContent=formatMoney(x.supplierCosts);
+  document.getElementById("financeExpenses").textContent=formatMoney(x.operatingExpenses);
+  document.getElementById("financeCosts").textContent=formatMoney(x.totalCosts);
+  document.getElementById("financeProfit").textContent=formatMoney(x.profit);
+  const list=document.getElementById("financeEntries");list.replaceChildren();
+  const entries=data.entries||[];
+  if(!entries.length){addText(list,"div","Aucune opération financière enregistrée.","empty");return;}
+  entries.forEach(entry=>{
+    const row=document.createElement("div");row.className="finance-entry";
+    const info=document.createElement("div");
+    addText(info,"strong",entry.type==="supplier"?"Achat fournisseur":"Dépense — "+entry.category);
+    addText(info,"div",entry.description);
+    addText(info,"small",(entry.vendor?entry.vendor+" · ":"")+entry.date+" · "+formatMoney(entry.amount));
+    const del=document.createElement("button");del.className="finance-delete";del.type="button";del.textContent="Supprimer";
+    del.addEventListener("click",()=>deleteFinanceEntry(entry.id));
+    row.append(info,del);list.appendChild(row);
+  });
+}
+async function loadFinance(){
+  const error=document.getElementById("financeError");error.textContent="";
+  try{
+    const response=await fetch("/api/admin/finance");
+    if(response.status===401){showLogin();return;}
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");
+    renderFinance(data);setFinanceDates();
+  }catch(e){error.textContent=e.message||"Erreur de chargement.";}
+}
+async function saveFinance(form,type){
+  const error=document.getElementById(type==="supplier"?"supplierError":"expenseError");
+  error.textContent="";
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;
+  const values=Object.fromEntries(new FormData(form).entries());
+  const payload={type,category:type==="supplier"?"Achat fournisseur":values.category,
+    vendor:values.vendor||"",description:values.description,amount:Number(values.amount),date:values.date};
+  try{
+    const response=await fetch("/api/admin/finance/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");
+    form.reset();setFinanceDates();await loadFinance();
+  }catch(e){error.textContent=e.message||"Erreur d'enregistrement.";}
+  finally{button.disabled=false;}
+}
+async function deleteFinanceEntry(id){
+  if(!window.confirm("Supprimer cette opération financière ?"))return;
+  try{
+    const response=await fetch("/api/admin/finance/entries",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+    const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Suppression impossible.");
+    await loadFinance();
+  }catch(e){document.getElementById("financeError").textContent=e.message||"Erreur de suppression.";}
 }
 
+function showSection(name){
+  const orders=name==="orders",subscriptions=name==="subscriptions",finance=name==="finance";
+  document.getElementById("ordersSection").classList.toggle("hidden",!orders);
+  document.getElementById("subscriptionsSection").classList.toggle("hidden",!subscriptions);
+  document.getElementById("financeSection").classList.toggle("hidden",!finance);
+  document.getElementById("ordersTab").classList.toggle("active",orders);
+  document.getElementById("subscriptionsTab").classList.toggle("active",subscriptions);
+  document.getElementById("financeTab").classList.toggle("active",finance);
+  if(subscriptions)loadSubscriptions();
+  if(finance)loadFinance();
+}
 document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
 document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
+document.getElementById("financeTab").addEventListener("click",()=>showSection("finance"));
+document.getElementById("refreshFinanceBtn").addEventListener("click",loadFinance);
+document.getElementById("supplierForm").addEventListener("submit",event=>{event.preventDefault();saveFinance(event.currentTarget,"supplier");});
+document.getElementById("expenseForm").addEventListener("submit",event=>{event.preventDefault();saveFinance(event.currentTarget,"expense");});
 document.getElementById("refreshBtn").addEventListener("click",loadOrders);
 document.getElementById("refreshSubscriptionsBtn").addEventListener("click",loadSubscriptions);
 
