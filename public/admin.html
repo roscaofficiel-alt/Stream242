@@ -656,6 +656,7 @@ function renderSubscriptions(){
       const head=document.createElement("div");head.className="subscription-head";const identity=document.createElement("div");addText(identity,"h3",sub.serviceName+" — "+sub.duration);addText(identity,"p","Commande : "+String(sub.orderId||"").slice(0,8));head.appendChild(identity);addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
       const body=document.createElement("div");body.className="subscription-body";const grid=document.createElement("div");grid.className="subscription-grid";const days=daysLeft(sub.expirationDate);
       [["ACTIVATION",formatDate(sub.activationDate)],["EXPIRATION",formatDate(sub.expirationDate)],["PRIX",formatMoney(sub.price)]].forEach(([label,value])=>{const box=document.createElement("div");box.className="subscription-info";addText(box,"small",label);addText(box,"strong",value);grid.appendChild(box);});body.appendChild(grid);
+      if(sub.stockProfileLabel){const stock=document.createElement("div");stock.className="subscription-details";addText(stock,"strong","Profil attribué : "+sub.stockProfileLabel);addText(stock,"p","Le profil est lié à cette fiche d'abonnement et à cette commande.");body.appendChild(stock);}
       if(sub.status!=="expired"&&days!==null&&days>=0&&days<=7){const button=document.createElement("button");button.type="button";button.className="full";button.style.marginTop="12px";button.textContent="Rappel sur WhatsApp";button.addEventListener("click",()=>window.open(reminderLink(sub,days),"_blank","noopener"));body.appendChild(button);}
       card.append(head,body);group.appendChild(card);
     });
@@ -703,13 +704,25 @@ function renderCustomers(customers){
     [["COMMANDES",String(c.ordersCount)],["MONTANT CONFIRMÉ",formatMoney(c.paidTotal)],["DERNIÈRE COMMANDE",c.lastOrderAt?formatDate(c.lastOrderAt):"Aucune"],["CLIENT DEPUIS",formatDate(c.createdAt)]].forEach(([label,value])=>{
       const box=document.createElement("div");box.className="subscription-info";addText(box,"small",label);addText(box,"strong",value);grid.appendChild(box);
     });
-    body.appendChild(grid);card.append(head,body);list.appendChild(card);
+    body.appendChild(grid);
+    const customerSubs=allSubscriptions.filter(sub=>sub.whatsapp===c.whatsapp);
+    if(customerSubs.length){
+      const history=document.createElement("div");history.className="subscription-details";addText(history,"strong","Abonnements du client");
+      customerSubs.forEach(sub=>{const row=document.createElement("p");row.textContent=sub.serviceName+" — "+sub.duration+" · "+(sub.status==="expired"?"Expiré":sub.status==="expiring"?"Bientôt expiré":"Actif")+" · Jusqu'au "+formatDate(sub.expirationDate)+(sub.stockProfileLabel?" · "+sub.stockProfileLabel:"");history.append(row);});
+      body.append(history);
+    }else addText(body,"p","Aucun abonnement activé pour ce client.");
+    card.append(head,body);list.appendChild(card);
   });
 }
 async function loadCustomers(){
   const error=document.getElementById("customersError");error.textContent="";
-  try{const response=await fetch("/api/admin/customers");if(response.status===401){showLogin();return;}
-    const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement des clients impossible.");
+  try{
+    const [response,subsResponse]=await Promise.all([fetch("/api/admin/customers"),fetch("/api/admin/subscriptions")]);
+    if(response.status===401||subsResponse.status===401){showLogin();return;}
+    const data=await response.json(),subsData=await subsResponse.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Chargement des clients impossible.");
+    if(!subsResponse.ok||!subsData.success)throw new Error(subsData.error||"Chargement des abonnements impossible.");
+    allSubscriptions=subsData.subscriptions||[];
     renderCustomers(data.customers||[]);
   }catch(e){error.textContent=e.message||"Erreur de chargement.";}
 }
