@@ -15,7 +15,6 @@ async function ensureOrdersTable(env) {
     )
   `).run();
 
-  // Ajout des colonnes si la table existait déjà
   try {
     await env.DB.prepare(
       "ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'pending'"
@@ -60,7 +59,7 @@ function base64urlEncode(bytes) {
 
 function base64urlDecode(value) {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  const padded = base64 + "=".repeat((4 - value.length % 4) % 4);
   const binary = atob(padded);
 
   return Uint8Array.from(binary, c => c.charCodeAt(0));
@@ -440,9 +439,15 @@ export default {
           ORDER BY created_at DESC
         `).bind(orderId).all();
 
+        // Conversion created_at vers createdAt pour l'interface
+        const history = (result.results || []).map(row => ({
+          action: row.action,
+          createdAt: row.created_at
+        }));
+
         return json({
           success: true,
-          history: result.results || []
+          history
         });
 
       } catch (error) {
