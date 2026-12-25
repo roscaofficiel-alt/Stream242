@@ -516,8 +516,25 @@ function renderOrders(orders,target=ordersList){
       const body=document.createElement("div");body.className="orderbody";addText(body,"div","ABONNEMENTS COMMANDÉS","items-title");
       (Array.isArray(order.items)?order.items:[]).forEach((item,index)=>{
         const line=document.createElement("div");line.className="item-line item-line-detail";
-        const detail=document.createElement("div");addText(detail,"strong",(item.name||item.id||"Service")+" — "+(item.duration||""));addText(detail,"small",formatMoney(item.price||0)+" · "+(item.activationStatus==="activated"?"Activé":"En attente d'activation"));
-        const activate=document.createElement("button");activate.type="button";activate.className="activate-btn";activate.textContent=item.activationStatus==="activated"?"Activé":"Activer";activate.disabled=order.paymentStatus!=="confirmed"||item.activationStatus==="activated";activate.addEventListener("click",()=>updateOrder(order.id,"activate_item",activate,index));
+        const detail=document.createElement("div");detail.style.flex="1";detail.style.minWidth="0";
+        addText(detail,"strong",(item.name||item.id||"Service")+" — "+(item.duration||""));
+        addText(detail,"small",formatMoney(item.price||0)+" · "+(item.activationStatus==="activated"?"Activé":"En attente d'activation"));
+        let profileSelect=null;
+        const serviceId=String(item.id||"");
+        const managed=orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
+        const available=orderStockProfiles.filter(p=>p.serviceId===serviceId);
+        if(item.activationStatus==="activated"&&item.stockProfileLabel){
+          addText(detail,"small","Profil attribué : "+item.stockProfileLabel);
+        }else if(managed){
+          profileSelect=document.createElement("select");profileSelect.className="order-stock-select";profileSelect.disabled=order.paymentStatus!=="confirmed";
+          const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=available.length?"Choisir le profil à attribuer":"Aucun profil disponible pour ce service";profileSelect.append(placeholder);
+          available.forEach(profile=>{const option=document.createElement("option");option.value=profile.id;option.textContent=profile.accountLabel+" · "+profile.profileLabel;profileSelect.append(option);});
+          addText(detail,"div",available.length?"Le profil sera réservé lors de l'activation.":"Ajoute ou libère un profil dans le stock avant l'activation.","stock-assignment-note");
+          detail.append(profileSelect);
+        }
+        const activate=document.createElement("button");activate.type="button";activate.className="activate-btn";activate.textContent=item.activationStatus==="activated"?"Activé":"Activer";
+        activate.disabled=order.paymentStatus!=="confirmed"||item.activationStatus==="activated"||(managed&&(!available.length||!profileSelect));
+        activate.addEventListener("click",()=>updateOrder(order.id,"activate_item",activate,index,profileSelect?.value||""));
         line.append(detail,activate);body.appendChild(line);
       });
       const tracking=document.createElement("div");tracking.className="tracking";
@@ -534,7 +551,7 @@ function renderOrders(orders,target=ordersList){
     target.appendChild(group);
   });
 }
-async function updateOrder(orderId,action,button,itemIndex){
+async function updateOrder(orderId,action,button,itemIndex,stockProfileId){
   const message=action==="confirm_payment"
     ?"Confirmer que le paiement de cette commande a bien été reçu ?"
     :"Confirmer que l'abonnement a bien été activé ?";
@@ -549,7 +566,7 @@ async function updateOrder(orderId,action,button,itemIndex){
     const response=await fetch("/api/admin/orders/update",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({orderId,action,...(Number.isInteger(itemIndex)?{itemIndex}:{})})
+      body:JSON.stringify({orderId,action,...(Number.isInteger(itemIndex)?{itemIndex}:{}),...(stockProfileId?{stockProfileId}:{})})
     });
 
     const result=await response.json();
@@ -558,7 +575,7 @@ async function updateOrder(orderId,action,button,itemIndex){
     }
 
     await loadOrders();
-    if(action==="activate"||action==="activate_item")await loadSubscriptions();
+    if(action==="activate"||action==="activate_item"){await loadSubscriptions();await loadStock();}
   }catch(error){
     alert(error.message||"Une erreur est survenue.");
     button.disabled=false;
@@ -583,6 +600,8 @@ async function loadOrders(){
                       );
     }
     const orders=result.orders||[];
+    orderStockProfiles=result.availableStockProfiles||[];
+    orderStockServices=result.stockServices||[];
     renderOrders(orders);
     const pending=orders.filter(order=>(order.paymentStatus||"pending")==="pending");
     renderOrders(pending,document.getElementById("pendingOrdersList"));
@@ -872,6 +891,8 @@ async function createOffer(){
 const stockServices={netflix:"Netflix",disney:"Disney+",youtube:"YouTube Premium",spotify:"Spotify",apple:"Apple Music",canva:"Canva Pro",prime:"Prime Video"};
 function stockDate(value){return value?new Date(value+"T00:00:00").toLocaleDateString("fr-FR",{timeZone:"Africa/Brazzaville"}):"—";}
 let stockAccountsCache=[];
+let orderStockProfiles=[];
+let orderStockServices=[];
 let openedStockAccountId=null;
 function renderStock(data){
   stockAccountsCache=data.accounts||[];
