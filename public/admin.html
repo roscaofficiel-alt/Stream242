@@ -294,6 +294,12 @@ label{font-size:13px;color:#ccc}
     <section id="pricesSection" class="hidden">
       <div class="topline"><div><h1>Gestion des offres</h1><p>Crée plusieurs formules par service et définis leurs prix et descriptions.</p></div><button id="refreshPricesBtn" class="secondary" type="button">Actualiser</button></div>
       <div class="finance-panel">
+        <h2>Disponibilité des services</h2>
+        <p class="reminder-note">Active ou masque un service entier dans la boutique. Un service sans formule active avec au moins un tarif positif reste automatiquement masqué.</p>
+        <div id="serviceVisibilityList" class="offer-list">Chargement des services...</div>
+        <div id="serviceVisibilityError" class="finance-error"></div>
+      </div>
+      <div class="finance-panel">
         <h2>Ajouter une formule</h2>
         <div class="form-grid">
           <label>Service<select id="newOfferService"><option value="netflix">Netflix</option><option value="disney">Disney+</option><option value="youtube">YouTube Premium</option><option value="spotify">Spotify</option><option value="apple">Apple Music</option><option value="canva">Canva Pro</option><option value="prime">Prime Video</option></select></label>
@@ -701,6 +707,39 @@ async function deleteFinanceEntry(id){
 const priceServices=[["netflix","Netflix"],["disney","Disney+"],["youtube","YouTube Premium"],["spotify","Spotify"],["apple","Apple Music"],["canva","Canva Pro"],["prime","Prime Video"]];
 const priceDurations=["1 mois","3 mois","12 mois"];
 let adminOffers=[];
+let serviceVisibility=[];
+async function loadServiceVisibility(){
+ const host=document.getElementById("serviceVisibilityList"),error=document.getElementById("serviceVisibilityError");
+ host.textContent="Chargement des services...";error.textContent="";
+ try{
+  const response=await fetch("/api/admin/service-visibility");if(response.status===401){showLogin();return;}
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");
+  serviceVisibility=Array.isArray(data.services)?data.services:[];
+  renderServiceVisibility();
+ }catch(e){host.textContent="";error.textContent=e.message||"Erreur de chargement.";}
+}
+function renderServiceVisibility(){
+ const host=document.getElementById("serviceVisibilityList");host.replaceChildren();
+ serviceVisibility.forEach(service=>{
+  const title=priceServices.find(x=>x[0]===service.serviceId)?.[1]||service.serviceId;
+  const validOffers=adminOffers.filter(o=>o.serviceId===service.serviceId&&o.active&&priceDurations.some(d=>Number(o.prices?.[d]||0)>0));
+  const row=document.createElement("div");row.className="price-service";row.style.marginBottom="10px";
+  const head=document.createElement("div");head.className="topline";
+  const info=document.createElement("div");addText(info,"h3",title);
+  addText(info,"p",validOffers.length?validOffers.length+" formule(s) avec tarif disponible": "Aucune formule active avec tarif positif : service masqué automatiquement");
+  const label=document.createElement("label");const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=service.enabled;toggle.disabled=!validOffers.length;toggle.addEventListener("change",()=>updateServiceVisibility(service.serviceId,toggle.checked));label.append(toggle,document.createTextNode(service.enabled?" Disponible":" Masqué"));
+  head.append(info,label);row.append(head);host.append(row);
+ });
+}
+async function updateServiceVisibility(serviceId,enabled){
+ const error=document.getElementById("serviceVisibilityError");error.textContent="";
+ try{
+  const response=await fetch("/api/admin/service-visibility",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviceId,enabled})});
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Modification impossible.");
+  const item=serviceVisibility.find(x=>x.serviceId===serviceId);if(item)item.enabled=enabled;
+  renderServiceVisibility();error.textContent=data.message||"Disponibilité mise à jour.";
+ }catch(e){error.textContent=e.message||"Erreur de modification.";await loadServiceVisibility();}
+}
 function makeOfferId(){return "offer-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);}
 async function loadPrices(){
  const error=document.getElementById("pricesError"),grid=document.getElementById("pricesGrid");error.textContent="";grid.textContent="Chargement...";
@@ -708,6 +747,7 @@ async function loadPrices(){
   const response=await fetch("/api/admin/offers");if(response.status===401){showLogin();return;}
   const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");
   adminOffers=Array.isArray(data.offers)?data.offers:[];
+  await loadServiceVisibility();
   grid.replaceChildren();
   adminOffers.forEach((offer,index)=>{
    const card=document.createElement("div");card.className="price-service";card.style.marginBottom="14px";
