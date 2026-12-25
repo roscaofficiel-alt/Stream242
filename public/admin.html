@@ -643,7 +643,7 @@ async function loadPayments(){
 }
 
 async function loadSettings(){const error=document.getElementById("settingsError");error.textContent="";try{const response=await fetch("/api/admin/settings");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness||"";}catch(e){error.textContent=e.message||"Chargement impossible.";}}
-async function saveSettings(){const error=document.getElementById("settingsError");error.textContent="";const button=document.getElementById("saveSettingsBtn");button.disabled=true;try{const response=await fetch("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsappBusiness:document.getElementById("whatsappBusinessInput").value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness;setFeedback(error,"Numéro WhatsApp enregistré.","success");}catch(e){error.textContent=e.message||"Enregistrement impossible.";}finally{button.disabled=false;}}
+async function saveSettings(){const error=document.getElementById("settingsError");error.textContent="";const button=document.getElementById("saveSettingsBtn");button.disabled=true;try{const response=await fetch("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsappBusiness:document.getElementById("whatsappBusinessInput").value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness;setFeedback(error,"Numéro WhatsApp enregistré.","success");}catch(e){setFeedback(error,e.message||"Enregistrement impossible.","error");}finally{button.disabled=false;}}
 
 function setFinanceDates(){
   const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
@@ -790,7 +790,7 @@ async function createOffer(){
   document.getElementById("newOfferName").value="";document.getElementById("newOfferDescription").value="";
   ["newPrice1","newPrice3","newPrice12"].forEach(id=>document.getElementById(id).value="");
   await loadPrices();setFeedback(error,"Nouvelle formule ajoutée.","success");
- }catch(e){error.textContent=e.message||"Création impossible.";}finally{button.disabled=false;}
+ }catch(e){setFeedback(error,e.message||"Création impossible.","error");}finally{button.disabled=false;}
 }
 
 const stockServices={netflix:"Netflix",disney:"Disney+",youtube:"YouTube Premium",spotify:"Spotify",apple:"Apple Music",canva:"Canva Pro",prime:"Prime Video"};
