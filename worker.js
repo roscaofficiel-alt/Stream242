@@ -64,8 +64,65 @@ async function ensureOrdersTable(env) {
     CREATE INDEX IF NOT EXISTS idx_subscriptions_expiration
     ON subscriptions(expiration_date)
   `).run();
+
+  await ensureCustomerPaymentTables(env);
 }
 
+
+
+async function ensureCustomerPaymentTables(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS customers (
+      id TEXT PRIMARY KEY,
+      first_name TEXT NOT NULL,
+      last_name TEXT NOT NULL,
+      whatsapp TEXT NOT NULL UNIQUE,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      customer_id TEXT,
+      amount_xaf INTEGER NOT NULL DEFAULT 0,
+      method TEXT NOT NULL DEFAULT 'Validation manuelle',
+      reference TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'confirmed',
+      paid_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON payments(paid_at DESC)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(last_name, first_name)").run();
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN customer_id TEXT").run(); } catch {}
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO customers (id, first_name, last_name, whatsapp)
+    SELECT 'legacy-customer-' || MIN(id), MIN(first_name), MIN(last_name), whatsapp
+    FROM orders WHERE whatsapp IS NOT NULL AND TRIM(whatsapp) <> ''
+    GROUP BY whatsapp
+  `).run();
+  await env.DB.prepare(`
+    UPDATE orders SET customer_id = (
+      SELECT customers.id FROM customers WHERE customers.whatsapp = orders.whatsapp LIMIT 1
+    ) WHERE customer_id IS NULL
+  `).run();
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO payments
+      (id, order_id, customer_id, amount_xaf, method, status, paid_at)
+    SELECT 'legacy-payment-' || orders.id, orders.id, orders.customer_id,
+      COALESCE(orders.total_xaf, 0), 'Validation historique', 'confirmed',
+      COALESCE((
+        SELECT order_history.created_at FROM order_history
+        WHERE order_history.order_id = orders.id AND order_history.action = 'Paiement confirmé'
+        ORDER BY order_history.created_at ASC LIMIT 1
+      ), orders.created_at)
+    FROM orders WHERE orders.payment_status = 'confirmed'
+  `).run();
+}
 
 async function ensureFinanceTable(env) {
   await env.DB.prepare(`
@@ -417,6 +474,18 @@ export default {
 
         await ensureOrdersTable(env);
 
+        const customerId = crypto.randomUUID();
+        const customer = await env.DB.prepare(`
+          INSERT INTO customers (id, first_name, last_name, whatsapp)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(whatsapp) DO UPDATE SET
+            first_name = excluded.first_name,
+            last_name = excluded.last_name,
+            updated_at = CURRENT_TIMESTAMP
+          RETURNING id
+        `).bind(customerId, firstName, lastName, whatsapp).first();
+        if (!customer?.id) return json({ error: "Impossible de créer la fiche client." }, 500);
+
         const id = crypto.randomUUID();
 
         const total = Math.max(
@@ -426,10 +495,11 @@ export default {
 
         await env.DB.prepare(`
           INSERT INTO orders
-          (id, first_name, last_name, whatsapp, items_json, total_xaf)
-          VALUES (?, ?, ?, ?, ?, ?)
+          (id, customer_id, first_name, last_name, whatsapp, items_json, total_xaf)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `).bind(
           id,
+          customer.id,
           firstName,
           lastName,
           whatsapp,
@@ -551,7 +621,9 @@ export default {
             first_name,
             last_name,
             whatsapp,
+            customer_id,
             items_json,
+            total_xaf,
             payment_status,
             activation_status
           FROM orders
@@ -577,16 +649,16 @@ export default {
 
           await env.DB.batch([
             env.DB.prepare(`
-              UPDATE orders
-              SET payment_status = 'confirmed',
-                  status = 'paid'
-              WHERE id = ?
-                AND payment_status = 'pending'
+              UPDATE orders SET payment_status = 'confirmed', status = 'paid'
+              WHERE id = ? AND payment_status = 'pending'
             `).bind(orderId),
-
             env.DB.prepare(`
-              INSERT INTO order_history (order_id, action)
-              VALUES (?, ?)
+              INSERT INTO payments
+                (id, order_id, customer_id, amount_xaf, method, status, paid_at)
+              VALUES (?, ?, ?, ?, 'Validation manuelle', 'confirmed', CURRENT_TIMESTAMP)
+            `).bind(crypto.randomUUID(), orderId, order.customer_id, Number(order.total_xaf || 0)),
+            env.DB.prepare(`
+              INSERT INTO order_history (order_id, action) VALUES (?, ?)
             `).bind(orderId, "Paiement confirmé")
           ]);
 
@@ -880,14 +952,58 @@ total: subscriptions.length,
     }
 
 
+    // Liste des clients
+    if (url.pathname === "/api/admin/customers" && request.method === "GET") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
+      try {
+        await ensureOrdersTable(env);
+        const result = await env.DB.prepare(`
+          SELECT customers.id, customers.first_name, customers.last_name, customers.whatsapp,
+            customers.created_at, customers.updated_at,
+            COUNT(DISTINCT orders.id) AS orders_count,
+            COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
+            MAX(orders.created_at) AS last_order_at
+          FROM customers LEFT JOIN orders ON orders.customer_id = customers.id
+          GROUP BY customers.id ORDER BY customers.updated_at DESC, customers.created_at DESC
+        `).all();
+        return json({ success: true, customers: (result.results || []).map(row => ({
+          id: row.id, firstName: row.first_name, lastName: row.last_name, whatsapp: row.whatsapp,
+          createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0),
+          paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at
+        })) });
+      } catch (error) { return json({ error: "Impossible de récupérer les clients." }, 500); }
+    }
+
+    // Historique des paiements
+    if (url.pathname === "/api/admin/payments" && request.method === "GET") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
+      try {
+        await ensureOrdersTable(env);
+        const result = await env.DB.prepare(`
+          SELECT payments.id, payments.order_id, payments.customer_id, payments.amount_xaf,
+            payments.method, payments.reference, payments.status, payments.paid_at,
+            customers.first_name, customers.last_name, customers.whatsapp
+          FROM payments LEFT JOIN customers ON customers.id = payments.customer_id
+          ORDER BY payments.paid_at DESC, payments.created_at DESC
+        `).all();
+        return json({ success: true, payments: (result.results || []).map(row => ({
+          id: row.id, orderId: row.order_id, customerId: row.customer_id,
+          amount: Number(row.amount_xaf || 0), method: row.method, reference: row.reference,
+          status: row.status, paidAt: row.paid_at, firstName: row.first_name || "",
+          lastName: row.last_name || "", whatsapp: row.whatsapp || ""
+        })) });
+      } catch (error) { return json({ error: "Impossible de récupérer les paiements." }, 500); }
+    }
+
     // Gestion financière (administrateur uniquement)
     if (url.pathname === "/api/admin/finance" && request.method === "GET") {
       if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
       try {
         await ensureOrdersTable(env);
         await ensureFinanceTable(env);
+        await ensureCustomerPaymentTables(env);
         const revenueRow = await env.DB.prepare(`
-          SELECT COALESCE(SUM(total_xaf), 0) AS total FROM orders WHERE payment_status = 'confirmed'
+          SELECT COALESCE(SUM(amount_xaf), 0) AS total FROM payments WHERE status = 'confirmed'
         `).first();
         const costs = await env.DB.prepare(`
           SELECT type, COALESCE(SUM(amount_xaf), 0) AS total FROM finance_entries GROUP BY type
