@@ -178,6 +178,8 @@ let selectedService=null;
 let selectedDuration="1 mois";
 let cart=loadCart();
 let prices={};
+let offers=[];
+let selectedOffer=null;
 let whatsappBusiness="242067224345";
 
 function loadCart(){
@@ -192,33 +194,41 @@ function saveCart(){
  catch(e){showToast("Sauvegarde indisponible sur cet appareil");}
 }
 function priceFor(id,duration){return Number(prices[id+"|"+duration]||0);}
+function offersFor(serviceId){return offers.filter(o=>o.serviceId===serviceId);}
+function offerPrice(offer,duration){return Number(offer?.prices?.[duration]||0);}
 function money(value){return Number(value||0).toLocaleString("fr-FR")+" FCFA";}
-function cartTotal(){return cart.reduce((sum,item)=>sum+priceFor(item.id,item.duration),0);}
+function cartTotal(){return cart.reduce((sum,item)=>sum+offerPrice(offers.find(o=>o.id===item.offerId),item.duration),0);}
 function renderCatalog(){
- document.getElementById("catalog").innerHTML=services.map(s=>{const available=durations.map(d=>priceFor(s.id,d)).filter(p=>p>0);const label=available.length?"Dès "+money(Math.min(...available)):"Tarifs à définir";return `
+ document.getElementById("catalog").innerHTML=services.map(s=>{const available=offersFor(s.id).flatMap(o=>durations.map(d=>offerPrice(o,d))).filter(p=>p>0);const label=available.length?"Dès "+money(Math.min(...available)):"Tarifs à définir";return `
  <article class="service"><div class="service-top"><div class="service-icon">${s.logo}</div><span class="service-type">${s.type}</span></div><h3>${s.name}</h3><p>${s.description}</p><div class="service-bottom"><span class="price">${label}</span><button class="open-service" onclick="openService('${s.id}')">Découvrir</button></div></article>`;}).join("");
 }
 function openService(id){
- selectedService=services.find(s=>s.id===id);
- if(!selectedService)return;
- selectedDuration="1 mois";
+ selectedService=services.find(s=>s.id===id);if(!selectedService)return;
+ selectedOffer=null;selectedDuration="1 mois";
  document.getElementById("modalTitle").textContent=selectedService.name;
- document.getElementById("modalDescription").textContent=selectedService.description;
- renderPlans();
- document.getElementById("serviceOverlay").classList.add("show");
+ document.getElementById("modalDescription").textContent="Choisissez une formule puis sa durée.";
+ renderPlans();document.getElementById("serviceOverlay").classList.add("show");
 }
 function renderPlans(){
- document.getElementById("plans").innerHTML=durations.map(d=>{const price=priceFor(selectedService.id,d);const unavailable=price<=0;return `
- <button type="button" class="plan ${selectedDuration===d?"selected":""}" ${unavailable?"disabled":""} onclick="selectDuration('${d}')"><span>${d}</span><small>${unavailable?"Prix à définir":money(price)}</small></button>`;}).join("");
+ const host=document.getElementById("plans");
+ host.innerHTML=offersFor(selectedService.id).map(o=>`<button type="button" class="plan ${selectedOffer?.id===o.id?"selected":""}" onclick="selectOffer('${o.id}')"><span><strong>${escapeText(o.name)}</strong><small style="display:block;white-space:normal;margin-top:5px">${escapeText(o.description||"")}</small></span><small>${durations.some(d=>offerPrice(o,d)>0)?"Choisir":"Prix à définir"}</small></button>`).join("");
+ if(selectedOffer)renderDurations();
 }
-function selectDuration(d){selectedDuration=d;renderPlans();}
-function addToCart(){
- if(!selectedService)return;
- if(priceFor(selectedService.id,selectedDuration)<=0){showToast("Cette formule n’est pas encore disponible");return;}
- if(cart.some(x=>x.id===selectedService.id&&x.duration===selectedDuration)){
+function selectOffer(id){selectedOffer=offers.find(o=>o.id===id)||null;selectedDuration="1 mois";renderPlans();}
+function renderDurations(){
+ const host=document.getElementById("plans"),old=document.getElementById("durationChoices");if(old)old.remove();if(!selectedOffer)return;
+ const wrap=document.createElement("div");wrap.id="durationChoices";wrap.className="plans";
+ wrap.innerHTML=durations.map(d=>{const price=offerPrice(selectedOffer,d),unavailable=price<=0;return `<button type="button" class="plan ${selectedDuration===d?"selected":""}" ${unavailable?"disabled":""} onclick="selectDuration('${d}')"><span>${d}</span><small>${unavailable?"Prix à définir":money(price)}</small></button>`;}).join("");
+ host.appendChild(wrap);
+}
+function selectDuration(d){selectedDuration=d;renderDurations();}
+function addToCart(){function addToCart(){
+ if(!selectedService||!selectedOffer)return;
+ if(offerPrice(selectedOffer,selectedDuration)<=0){showToast("Cette formule n’est pas encore disponible");return;}
+ if(cart.some(x=>x.offerId===selectedOffer.id&&x.duration===selectedDuration)){
   showToast("Cette formule est déjà dans votre panier");return;
  }
- cart.push({id:selectedService.id,duration:selectedDuration});
+ cart.push({id:selectedService.id,offerId:selectedOffer.id,duration:selectedDuration});
  saveCart();updateCount();closeModal("serviceOverlay");showToast("Formule ajoutée au panier");
 }
 function updateCount(){document.getElementById("cartCount").textContent=cart.length;}
@@ -231,8 +241,8 @@ function renderCart(){
  }
  area.innerHTML=`
  <div class="cart-list">${cart.map((item,index)=>{
-  const service=services.find(s=>s.id===item.id);
-  return `<div class="cart-item"><div><strong>${service.name}</strong><small>Durée : ${item.duration} · ${money(priceFor(item.id,item.duration))}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
+  const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);
+  return `<div class="cart-item"><div><strong>${service.name} — ${offer?.name||"Formule"}</strong><small>Durée : ${item.duration} · ${money(offerPrice(offer,item.duration))}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
  }).join("")}</div>
  <div class="cart-total"><span>Total à payer</span><strong>${money(cartTotal())}</strong></div>
  <div class="cart-actions"><button class="secondary" onclick="clearCart()">Vider le panier</button><button class="secondary" onclick="closeModal('cartOverlay')">Continuer</button></div>
@@ -242,7 +252,7 @@ function removeItem(index){cart.splice(index,1);saveCart();updateCount();renderC
 function clearCart(){cart=[];saveCart();updateCount();renderCart();showToast("Panier vidé");}
 
 function makeSummary(){
- return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);return `<div class="summary-line"><span>${service.name} — ${item.duration}</span><strong>${money(priceFor(item.id,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
+ return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);return `<div class="summary-line"><span>${service.name} — ${offer?.name||"Formule"} — ${item.duration}</span><strong>${money(offerPrice(offer,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
 }
 function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide");return;}
@@ -271,12 +281,8 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
  submitButton.textContent="Enregistrement en cours...";
 
  const orderItems=cart.map(item=>{
-  const service=services.find(s=>s.id===item.id);
-  return {
-   id:item.id,
-   name:service.name,
-   duration:item.duration
-  };
+  const offer=offers.find(o=>o.id===item.offerId);
+  return {id:item.id,offerId:item.offerId,name:offer?.name||"Formule",duration:item.duration};
  });
 
  try{
@@ -335,8 +341,8 @@ function showToast(message){
 }
 async function loadPublicSettings(){try{const response=await fetch("/api/public-settings");const data=await response.json();if(response.ok&&data.success&&data.whatsappBusiness)whatsappBusiness=String(data.whatsappBusiness).replace(/[^0-9]/g,"");}catch(e){}}
 async function loadPublicPrices(){
- try{const response=await fetch("/api/prices");const data=await response.json();if(!response.ok||!data.success)throw new Error();prices={};(data.prices||[]).forEach(item=>{prices[item.serviceId+"|"+item.duration]=Number(item.price||0);});renderCatalog();if(selectedService)renderPlans();}
- catch(e){showToast("Impossible de charger les tarifs. Réessayez.");}
+ try{const response=await fetch("/api/offers");const data=await response.json();if(!response.ok||!data.success)throw new Error();offers=Array.isArray(data.offers)?data.offers:[];cart=cart.map(item=>({...item,offerId:item.offerId||item.id+"-standard"})).filter(item=>offers.some(o=>o.id===item.offerId));saveCart();updateCount();renderCatalog();if(selectedService)renderPlans();}
+ catch(e){showToast("Impossible de charger les formules. Réessayez.");}
 }
 renderCatalog();
 loadPublicPrices();
