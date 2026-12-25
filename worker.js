@@ -124,6 +124,15 @@ async function ensureCustomerPaymentTables(env) {
   `).run();
 }
 
+
+async function ensureStockTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS stock_accounts (id TEXT PRIMARY KEY,service_id TEXT NOT NULL,account_label TEXT NOT NULL,login TEXT NOT NULL,password TEXT NOT NULL,notes TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP)`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS stock_profiles (id TEXT PRIMARY KEY,account_id TEXT NOT NULL,profile_label TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'available',customer_name TEXT DEFAULT '',customer_whatsapp TEXT DEFAULT '',rental_start TEXT,rental_end TEXT,assigned_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(account_id) REFERENCES stock_accounts(id))`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS stock_rental_history (id TEXT PRIMARY KEY,profile_id TEXT NOT NULL,customer_name TEXT NOT NULL,customer_whatsapp TEXT NOT NULL,rental_start TEXT NOT NULL,rental_end TEXT NOT NULL,assigned_at TEXT,released_at TEXT DEFAULT CURRENT_TIMESTAMP)`).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_stock_profiles_account ON stock_profiles(account_id)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_stock_profiles_status_end ON stock_profiles(status,rental_end)").run();
+}
+
 async function ensureFinanceTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS finance_entries (
@@ -914,6 +923,55 @@ total: subscriptions.length,
           500
         );
       }
+    }
+
+
+    // Stock des comptes sources et des profils louables
+    if (url.pathname === "/api/admin/stock" && request.method === "GET") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        await ensureStockTables(env);
+        const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+        const expired=await env.DB.prepare("SELECT id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at FROM stock_profiles WHERE status='rented' AND rental_end < ?").bind(today).all();
+        if((expired.results||[]).length){const statements=[];for(const p of expired.results){statements.push(env.DB.prepare("INSERT INTO stock_rental_history (id,profile_id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at,released_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),p.id,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at));statements.push(env.DB.prepare("UPDATE stock_profiles SET status='available',customer_name='',customer_whatsapp='',rental_start=NULL,rental_end=NULL,assigned_at=NULL WHERE id=? AND status='rented' AND rental_end < ?").bind(p.id,today));}await env.DB.batch(statements);}
+        const rows=await env.DB.prepare(`SELECT a.id AS account_id,a.service_id,a.account_label,a.login,a.password,a.notes,a.created_at AS account_created_at,p.id AS profile_id,p.profile_label,p.status,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at FROM stock_accounts a LEFT JOIN stock_profiles p ON p.account_id=a.id ORDER BY a.created_at DESC,p.created_at ASC`).all();
+        const map=new Map();for(const row of rows.results||[]){if(!map.has(row.account_id))map.set(row.account_id,{id:row.account_id,serviceId:row.service_id,accountLabel:row.account_label,login:row.login,password:row.password,notes:row.notes,createdAt:row.account_created_at,profiles:[]});if(row.profile_id)map.get(row.account_id).profiles.push({id:row.profile_id,profileLabel:row.profile_label,status:row.status,customerName:row.customer_name,customerWhatsapp:row.customer_whatsapp,rentalStart:row.rental_start,rentalEnd:row.rental_end,assignedAt:row.assigned_at});}
+        const accounts=Array.from(map.values()),profiles=accounts.flatMap(a=>a.profiles);
+        return json({success:true,accounts,stats:{available:profiles.filter(p=>p.status==="available").length,rented:profiles.filter(p=>p.status==="rented").length}});
+      }catch(error){return json({error:"Impossible de récupérer le stock."},500);}
+    }
+    if (url.pathname === "/api/admin/stock" && request.method === "POST") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        await ensureStockTables(env);const body=await request.json(),action=String(body.action||"");
+        const services=new Set(["netflix","disney","youtube","spotify","apple","canva","prime"]);
+        if(action==="create_account"){
+          const serviceId=String(body.serviceId||""),accountLabel=String(body.accountLabel||"").trim(),login=String(body.login||"").trim(),password=String(body.password||""),notes=String(body.notes||"").trim(),count=Number(body.profileCount);
+          if(!services.has(serviceId)||!accountLabel||accountLabel.length>100||!login||login.length>180||!password||password.length>180||!Number.isInteger(count)||count<1||count>20||notes.length>300)return json({error:"Vérifie les informations du compte et le nombre de profils (1 à 20)."},400);
+          const id=crypto.randomUUID(),statements=[env.DB.prepare("INSERT INTO stock_accounts (id,service_id,account_label,login,password,notes) VALUES (?,?,?,?,?,?)").bind(id,serviceId,accountLabel,login,password,notes)];
+          for(let i=1;i<=count;i++)statements.push(env.DB.prepare("INSERT INTO stock_profiles (id,account_id,profile_label) VALUES (?,?,?)").bind(crypto.randomUUID(),id,"Profil "+i));
+          await env.DB.batch(statements);return json({success:true},201);
+        }
+        if(action==="rent"){
+          const id=String(body.profileId||""),name=String(body.customerName||"").trim(),phone=String(body.customerWhatsapp||"").trim(),start=String(body.rentalStart||""),end=String(body.rentalEnd||"");
+          if(!id||!name||name.length>120||!phone||phone.length>40||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)return json({error:"Renseigne un client,son WhatsApp et des dates valides."},400);
+          const result=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind(name,phone,start,end,id).run();
+          if(!result.meta?.changes)return json({error:"Ce profil n'est plus disponible."},409);return json({success:true});
+        }
+        if(action==="release"){
+          const id=String(body.profileId||""),p=await env.DB.prepare("SELECT id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at FROM stock_profiles WHERE id=? AND status='rented'").bind(id).first();
+          if(!p)return json({error:"Location introuvable ou déjà terminée."},404);
+          await env.DB.batch([env.DB.prepare("INSERT INTO stock_rental_history (id,profile_id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at,released_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),p.id,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at),env.DB.prepare("UPDATE stock_profiles SET status='available',customer_name='',customer_whatsapp='',rental_start=NULL,rental_end=NULL,assigned_at=NULL WHERE id=? AND status='rented'").bind(id)]);
+          return json({success:true});
+        }
+        if(action==="delete_account"){
+          const id=String(body.accountId||"");if(!id)return json({error:"Compte source introuvable."},400);
+          const rented=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_profiles WHERE account_id=? AND status='rented'").bind(id).first();
+          if(Number(rented?.total||0)>0)return json({error:"Termine d'abord les locations de ce compte."},409);
+          await env.DB.batch([env.DB.prepare("DELETE FROM stock_profiles WHERE account_id=?").bind(id),env.DB.prepare("DELETE FROM stock_accounts WHERE id=?").bind(id)]);return json({success:true});
+        }
+        return json({error:"Action de stock inconnue."},400);
+      }catch(error){return json({error:"Impossible d'effectuer cette opération sur le stock."},500);}
     }
 
     // Gestion des tarifs des abonnements
