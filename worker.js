@@ -748,6 +748,7 @@ export default {
           if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=items.length)return json({error:"Abonnement introuvable dans cette commande."},400);
           const item=items[itemIndex];
           if(item.activationStatus==="activated")return json({error:"Cet abonnement est déjà activé."},409);
+          if(profileId&&items.some((other,index)=>index!==itemIndex&&other.stockProfileId===profileId&&other.activationStatus!=="activated"))return json({error:"Ce profil est déjà sélectionné pour un autre abonnement de cette commande."},409);
           if(profileId){
             await ensureStockTables(env);
             const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=? AND p.status='available'").bind(profileId).first();
