@@ -12,6 +12,7 @@
 body{margin:0;background:var(--bg);color:white;font-family:Arial,Helvetica,sans-serif}
 button,input{font:inherit}
 button{cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
 header{height:72px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #252525;background:#090909;position:sticky;top:0;z-index:5}
 .logo{font-size:25px;font-weight:900;letter-spacing:-1.5px}
 .logo span{color:var(--red)}
@@ -142,7 +143,7 @@ footer strong{color:white}
     <input id="phone" name="phone" type="tel" placeholder="Ex. 06 000 00 00" autocomplete="tel" required>
    </div>
    <div class="error-message" id="formError">Veuillez vérifier les informations saisies.</div>
-   <button class="primary" type="submit">Valider mes informations</button>
+   <button class="primary" id="submitButton" type="submit">Valider mes informations</button>
   </form>
  </div>
 </div>
@@ -151,10 +152,10 @@ footer strong{color:white}
  <div class="modal">
   <div class="modal-head"><h2>Récapitulatif</h2><button class="close" onclick="closeModal('successOverlay')">×</button></div>
   <div class="success-icon">✓</div>
-  <h3 style="text-align:center">Informations enregistrées !</h3>
+  <h3 style="text-align:center">Commande enregistrée !</h3>
   <p class="success-message" id="successText"></p>
   <div class="order-summary" id="successSummary"></div>
-  <p class="success-message">Cette étape prépare votre commande. L'envoi WhatsApp et le paiement seront activés ultérieurement.</p>
+  <p class="success-message">Votre commande est enregistrée. Le paiement et l'activation de vos abonnements seront traités dans une prochaine étape.</p>
   <button class="primary" onclick="closeModal('successOverlay')">Retour à la boutique</button>
  </div>
 </div>
@@ -251,24 +252,77 @@ function openCheckout(){
  closeModal("cartOverlay");
  document.getElementById("checkoutOverlay").classList.add("show");
 }
-document.getElementById("checkoutForm").addEventListener("submit",function(event){
+document.getElementById("checkoutForm").addEventListener("submit",async function(event){
  event.preventDefault();
+
  const firstName=document.getElementById("firstName").value.trim();
  const lastName=document.getElementById("lastName").value.trim();
  const phone=document.getElementById("phone").value.trim();
+ const error=document.getElementById("formError");
+ const submitButton=document.getElementById("submitButton");
+
  if(!firstName||!lastName||phone.replace(/\D/g,"").length<8||!cart.length){
-  document.getElementById("formError").style.display="block";
+  error.textContent="Veuillez vérifier les informations saisies.";
+  error.style.display="block";
   return;
  }
- document.getElementById("successText").textContent="Merci "+firstName+" "+lastName+". Vos coordonnées ont bien été prises en compte dans cet aperçu.";
- document.getElementById("successSummary").innerHTML=makeSummary()+
- `<div class="summary-line"><span>Client</span><span>${escapeText(firstName+" "+lastName)}</span></div>
- <div class="summary-line"><span>WhatsApp</span><span>${escapeText(phone)}</span></div>`;
- closeModal("checkoutOverlay");
- document.getElementById("successOverlay").classList.add("show");
+
+ error.style.display="none";
+ submitButton.disabled=true;
+ submitButton.textContent="Enregistrement en cours...";
+
+ const orderItems=cart.map(item=>{
+  const service=services.find(s=>s.id===item.id);
+  return {
+   id:item.id,
+   name:service.name,
+   duration:item.duration
+  };
+ });
+
+ try{
+  const response=await fetch("/api/orders",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    firstName:firstName,
+    lastName:lastName,
+    whatsapp:phone,
+    items:orderItems,
+    total:0
+   })
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success||!result.orderId){
+   throw new Error(result.error||"Enregistrement impossible.");
+  }
+
+  document.getElementById("successText").textContent=
+   "Merci "+firstName+" "+lastName+". Votre commande a bien été enregistrée.";
+
+  document.getElementById("successSummary").innerHTML=
+   makeSummary()+
+   `<div class="summary-line"><span>Client</span><span>${escapeText(firstName+" "+lastName)}</span></div>
+   <div class="summary-line"><span>WhatsApp</span><span>${escapeText(phone)}</span></div>
+   <div class="summary-line"><span>Numéro de commande</span><strong>${escapeText(result.orderId)}</strong></div>
+   <div class="summary-line"><span>Statut</span><strong>En attente</strong></div>`;
+
+  closeModal("checkoutOverlay");
+  document.getElementById("successOverlay").classList.add("show");
+
+ }catch(err){
+  error.textContent="Impossible d'enregistrer la commande. Vérifiez votre connexion et réessayez.";
+  error.style.display="block";
+ }finally{
+  submitButton.disabled=false;
+  submitButton.textContent="Valider mes informations";
+ }
 });
+
 function escapeText(value){
- return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
 function closeModal(id){document.getElementById(id).classList.remove("show");}
 function outsideClose(event,id){if(event.target.id===id)closeModal(id);}
