@@ -155,8 +155,9 @@ footer strong{color:white}
   <h3 style="text-align:center">Commande enregistrée !</h3>
   <p class="success-message" id="successText"></p>
   <div class="order-summary" id="successSummary"></div>
-  <p class="success-message">Votre commande est enregistrée. Le paiement et l'activation de vos abonnements seront traités dans une prochaine étape.</p>
-  <button class="primary" onclick="closeModal('successOverlay')">Retour à la boutique</button>
+  <p class="success-message">Pour poursuivre votre commande et finaliser le paiement, contactez notre agent sur WhatsApp. Votre commande reste en attente jusqu’à vérification du paiement.</p>
+  <a id="whatsappOrderButton" class="primary" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Continuer sur WhatsApp</a>
+  <button class="secondary" style="width:100%;margin-top:10px" onclick="closeModal('successOverlay')">Retour à la boutique</button>
  </div>
 </div>
 
@@ -177,6 +178,7 @@ let selectedService=null;
 let selectedDuration="1 mois";
 let cart=loadCart();
 let prices={};
+let whatsappBusiness="242067224345";
 
 function loadCart(){
  try{
@@ -296,18 +298,19 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
    throw new Error(result.error||"Enregistrement impossible.");
   }
 
-  document.getElementById("successText").textContent=
-   "Merci "+firstName+" "+lastName+". Votre commande a bien été enregistrée.";
-
-  document.getElementById("successSummary").innerHTML=
-   makeSummary()+
-   `<div class="summary-line"><span>Client</span><span>${escapeText(firstName+" "+lastName)}</span></div>
-   <div class="summary-line"><span>WhatsApp</span><span>${escapeText(phone)}</span></div>
-   <div class="summary-line"><span>Numéro de commande</span><strong>${escapeText(result.orderId)}</strong></div>
-   <div class="summary-line"><span>Statut</span><strong>En attente</strong></div>`;
-
-  closeModal("checkoutOverlay");
-  document.getElementById("successOverlay").classList.add("show");
+  const pricedItems=Array.isArray(result.items)?result.items:orderItems.map(item=>({...item,price:priceFor(item.id,item.duration)}));
+  const orderTotal=Number(result.total||cartTotal());
+  const lines=pricedItems.map(item=>"• "+item.name+" — "+item.duration+" : "+money(item.price)).join("\n");
+  const message="Bonjour STREAM242,\n\nJe viens de valider une commande sur votre site.\n\nNom : "+firstName+" "+lastName+"\nWhatsApp : "+phone+"\nRéférence : "+result.orderId+"\n\nAbonnements demandés :\n"+lines+"\n\nMontant total : "+money(orderTotal)+" FCFA\n\nMerci de nous indiquer la procédure pour finaliser le paiement et recevoir mes accès.";
+  document.getElementById("successText").textContent="Merci "+firstName+" "+lastName+". Votre commande est enregistrée. Contactez maintenant notre agent pour poursuivre.";
+  document.getElementById("successSummary").innerHTML=makeSummary()+
+   '<div class="summary-line"><span>Client</span><span>'+escapeText(firstName+" "+lastName)+'</span></div>'+
+   '<div class="summary-line"><span>WhatsApp</span><span>'+escapeText(phone)+'</span></div>'+
+   '<div class="summary-line"><span>Référence</span><strong>'+escapeText(result.orderId)+'</strong></div>'+
+   '<div class="summary-line"><span>Statut</span><strong>En attente de paiement</strong></div>';
+  const whatsappButton=document.getElementById("whatsappOrderButton");
+  whatsappButton.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(message);
+  cart=[];saveCart();updateCount();
 
  }catch(err){
   error.textContent="Impossible d'enregistrer la commande. Vérifiez votre connexion et réessayez.";
@@ -329,12 +332,14 @@ function showToast(message){
  toast.textContent=message;toast.classList.add("show");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2400);
 }
+async function loadPublicSettings(){try{const response=await fetch("/api/public-settings");const data=await response.json();if(response.ok&&data.success&&data.whatsappBusiness)whatsappBusiness=String(data.whatsappBusiness).replace(/[^0-9]/g,"");}catch(e){}}
 async function loadPublicPrices(){
  try{const response=await fetch("/api/prices");const data=await response.json();if(!response.ok||!data.success)throw new Error();prices={};(data.prices||[]).forEach(item=>{prices[item.serviceId+"|"+item.duration]=Number(item.price||0);});renderCatalog();if(selectedService)renderPlans();}
  catch(e){showToast("Impossible de charger les tarifs. Réessayez.");}
 }
 renderCatalog();
 loadPublicPrices();
+loadPublicSettings();
 updateCount();
 </script>
 </body>
