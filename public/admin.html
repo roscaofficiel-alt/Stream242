@@ -522,7 +522,7 @@ function renderOrders(orders,target=ordersList){
         let profileSelect=null;
         const serviceId=String(item.id||"");
         const managed=orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
-        const available=orderStockProfiles.filter(p=>p.serviceId===serviceId);
+        const available=orderStockProfiles.filter(p=>p.serviceId===serviceId&&!(order.items||[]).some((other,otherIndex)=>otherIndex!==index&&other.stockProfileId===p.id));
         if(item.activationStatus==="activated"&&item.stockProfileLabel){
           addText(detail,"small","Profil attribué : "+item.stockProfileLabel);
         }else if(managed){
