@@ -137,6 +137,19 @@ async function ensureStockTables(env) {
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_stock_profiles_status_end ON stock_profiles(status,rental_end)").run();
 }
 
+async function releaseExpiredStockProfiles(env) {
+  await ensureStockTables(env);
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+  const expired=await env.DB.prepare("SELECT id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at FROM stock_profiles WHERE status='rented' AND rental_end < ?").bind(today).all();
+  if(!(expired.results||[]).length)return;
+  const statements=[];
+  for(const p of expired.results){
+    statements.push(env.DB.prepare("INSERT INTO stock_rental_history (id,profile_id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at,released_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),p.id,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at));
+    statements.push(env.DB.prepare("UPDATE stock_profiles SET status='available',customer_name='',customer_whatsapp='',rental_start=NULL,rental_end=NULL,assigned_at=NULL WHERE id=? AND status='rented' AND rental_end < ?").bind(p.id,today));
+  }
+  await env.DB.batch(statements);
+}
+
 async function ensureFinanceTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS finance_entries (
@@ -976,9 +989,7 @@ total: subscriptions.length,
       if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
       try {
         await ensureStockTables(env);
-        const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
-        const expired=await env.DB.prepare("SELECT id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at FROM stock_profiles WHERE status='rented' AND rental_end < ?").bind(today).all();
-        if((expired.results||[]).length){const statements=[];for(const p of expired.results){statements.push(env.DB.prepare("INSERT INTO stock_rental_history (id,profile_id,customer_name,customer_whatsapp,rental_start,rental_end,assigned_at,released_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),p.id,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at));statements.push(env.DB.prepare("UPDATE stock_profiles SET status='available',customer_name='',customer_whatsapp='',rental_start=NULL,rental_end=NULL,assigned_at=NULL WHERE id=? AND status='rented' AND rental_end < ?").bind(p.id,today));}await env.DB.batch(statements);}
+        await releaseExpiredStockProfiles(env);
         const rows=await env.DB.prepare(`SELECT a.id AS account_id,a.service_id,a.account_label,a.login,a.password,a.notes,a.created_at AS account_created_at,p.id AS profile_id,p.profile_label,p.status,p.customer_name,p.customer_whatsapp,p.rental_start,p.rental_end,p.assigned_at FROM stock_accounts a LEFT JOIN stock_profiles p ON p.account_id=a.id ORDER BY a.created_at DESC,p.created_at ASC`).all();
         const map=new Map();for(const row of rows.results||[]){if(!map.has(row.account_id))map.set(row.account_id,{id:row.account_id,serviceId:row.service_id,accountLabel:row.account_label,login:row.login,password:row.password,notes:row.notes,createdAt:row.account_created_at,profiles:[]});if(row.profile_id)map.get(row.account_id).profiles.push({id:row.profile_id,profileLabel:row.profile_label,status:row.status,customerName:row.customer_name,customerWhatsapp:row.customer_whatsapp,rentalStart:row.rental_start,rentalEnd:row.rental_end,assignedAt:row.assigned_at});}
         const accounts=Array.from(map.values()),profiles=accounts.flatMap(a=>a.profiles);
@@ -1129,7 +1140,7 @@ total: subscriptions.length,
           };
         });
 
-        await ensureStockTables(env);
+        await releaseExpiredStockProfiles(env);
         const stockRows=await env.DB.prepare(`
           SELECT p.id AS profile_id,p.profile_label,a.service_id,a.account_label
           FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id
