@@ -77,6 +77,7 @@ label{font-size:13px;color:#ccc}
 .dashboard-error{margin:15px 0}
 
 /* GESTION DES ABONNEMENTS */
+.prices-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.price-service{background:#101010;border:1px solid var(--border);border-radius:10px;padding:14px}.price-service h3{margin:0 0 12px;font-size:15px}.price-row{display:grid;grid-template-columns:75px 1fr;align-items:center;gap:10px;margin:8px 0}.price-row label{font-size:12px;color:#aaa}.price-row input{margin:0;padding:10px;font-size:14px}
 .nav-sections{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0}
 .nav-sections button{background:#202020;border:1px solid #333;color:#bbb}
 .nav-sections button.active{background:var(--red);border-color:var(--red);color:white}
@@ -176,6 +177,7 @@ label{font-size:13px;color:#ccc}
       <button id="financeTab" type="button">Finances</button>
       <button id="customersTab" type="button">Clients</button>
       <button id="paymentsTab" type="button">Paiements</button>
+      <button id="pricesTab" type="button">Tarifs</button>
     </nav>
 
     <section id="ordersSection">
@@ -268,7 +270,12 @@ label{font-size:13px;color:#ccc}
       <div id="paymentsList"></div><div id="paymentsError" class="finance-error"></div>
     </section>
 
-    <section id="financeSection" class="hidden">
+    <section id="pricesSection" class="hidden">
+      <div class="topline"><div><h1>Tarifs des abonnements</h1><p>Définissez et modifiez les prix de chaque service et de chaque durée.</p></div><button id="refreshPricesBtn" class="secondary" type="button">Actualiser</button></div>
+      <div class="finance-panel"><div id="pricesGrid" class="prices-grid"></div><div id="pricesError" class="finance-error"></div><button id="savePricesBtn" type="button">Enregistrer les tarifs</button><p class="reminder-note">Un tarif à 0 FCFA reste désactivé dans la boutique. Les nouveaux prix s’appliquent aux nouvelles commandes uniquement.</p></div>
+    </section>
+
+    <section id="financeSection" class="hidden>
       <div class="topline"><div><h1>Finances</h1><p>Suivi des recettes, achats fournisseurs et dépenses</p></div><button id="refreshFinanceBtn" class="secondary">Actualiser</button></div>
       <div class="finance-stats">
         <div class="finance-stat"><small>RECETTES CONFIRMÉES</small><strong id="financeRevenue">0 FCFA</strong></div>
@@ -788,8 +795,31 @@ async function deleteFinanceEntry(id){
   }catch(e){document.getElementById("financeError").textContent=e.message||"Erreur de suppression.";}
 }
 
+const priceServices=[["netflix","Netflix"],["disney","Disney+"],["youtube","YouTube Premium"],["spotify","Spotify"],["apple","Apple Music"],["canva","Canva Pro"],["prime","Prime Video"]];
+const priceDurations=["1 mois","3 mois","12 mois"];
+async function loadPrices(){
+ const error=document.getElementById("pricesError");error.textContent="";
+ const grid=document.getElementById("pricesGrid");grid.textContent="Chargement...";
+ try{
+  const response=await fetch("/api/admin/prices");if(response.status===401){showLogin();return;}
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");
+  const values=new Map((data.prices||[]).map(p=>[p.serviceId+"|"+p.duration,p.price]));grid.replaceChildren();
+  priceServices.forEach(([id,name])=>{const card=document.createElement("div");card.className="price-service";const title=document.createElement("h3");title.textContent=name;card.appendChild(title);
+   priceDurations.forEach((duration,index)=>{const row=document.createElement("div");row.className="price-row";const label=document.createElement("label");label.textContent=duration;label.htmlFor="price-"+id+"-"+index;const input=document.createElement("input");input.type="number";input.min="0";input.step="1";input.id=label.htmlFor;input.dataset.service=id;input.dataset.duration=duration;input.value=values.get(id+"|"+duration)??0;row.append(label,input);card.appendChild(row);});grid.appendChild(card);});
+ }catch(e){grid.replaceChildren();error.textContent=e.message||"Erreur de chargement.";}
+}
+async function savePrices(){
+ const error=document.getElementById("pricesError");error.textContent="";const button=document.getElementById("savePricesBtn");button.disabled=true;
+ try{
+  const prices=Array.from(document.querySelectorAll("#pricesGrid input")).map(input=>({serviceId:input.dataset.service,duration:input.dataset.duration,price:Number(input.value)}));
+  if(prices.length!==21||prices.some(p=>!Number.isSafeInteger(p.price)||p.price<0))throw new Error("Les 21 montants doivent être des nombres entiers positifs ou zéro.");
+  const response=await fetch("/api/admin/prices",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({prices})});const data=await response.json();
+  if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");
+  await loadPrices();error.textContent="Tarifs enregistrés avec succès.";
+ }catch(e){error.textContent=e.message||"Erreur d’enregistrement.";}finally{button.disabled=false;}
+}
 function showSection(name){
-  const sections=["orders","subscriptions","finance","customers","payments"];
+  const sections=["orders","subscriptions","finance","customers","payments","prices"];
   sections.forEach(section=>{
     document.getElementById(section+"Section").classList.toggle("hidden",section!==name);
     document.getElementById(section+"Tab").classList.toggle("active",section===name);
@@ -798,12 +828,16 @@ function showSection(name){
   if(name==="finance")loadFinance();
   if(name==="customers")loadCustomers();
   if(name==="payments")loadPayments();
+  if(name==="prices")loadPrices();
 }
 document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
 document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
 document.getElementById("financeTab").addEventListener("click",()=>showSection("finance"));
 document.getElementById("customersTab").addEventListener("click",()=>showSection("customers"));
 document.getElementById("paymentsTab").addEventListener("click",()=>showSection("payments"));
+document.getElementById("pricesTab").addEventListener("click",()=>showSection("prices"));
+document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices);
+document.getElementById("savePricesBtn").addEventListener("click",savePrices);
 document.getElementById("refreshCustomersBtn").addEventListener("click",loadCustomers);
 document.getElementById("refreshPaymentsBtn").addEventListener("click",loadPayments);
 document.getElementById("refreshFinanceBtn").addEventListener("click",loadFinance);
