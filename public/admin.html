@@ -6,60 +6,179 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080808">
 <title>STREAM242 — Administration</title>
+
 <style>
 :root{
-  --bg:#080808;--panel:#121212;--panel2:#191919;
-  --red:#e50914;--white:#fff;--muted:#999;
-  --border:#292929;--green:#36c982;--yellow:#ffbd55;
+  --bg:#080808;
+  --panel:#121212;
+  --panel2:#191919;
+  --red:#e50914;
+  --white:#fff;
+  --muted:#999;
+  --border:#292929;
+  --green:#36c982;
+  --yellow:#ffbd55;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif;min-height:100vh}
-header{padding:20px 5%;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#0b0b0b}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--white);
+  font-family:Arial,sans-serif;
+  min-height:100vh
+}
+header{
+  padding:20px 5%;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#0b0b0b
+}
 .logo{font-size:23px;font-weight:900;letter-spacing:1px}
 .logo span{color:var(--red)}
 .tag{font-size:11px;color:var(--muted);letter-spacing:2px;margin-top:5px}
-button{border:0;border-radius:8px;padding:12px 17px;background:var(--red);color:white;font-weight:bold;cursor:pointer;transition:.2s}
+button{
+  border:0;
+  border-radius:8px;
+  padding:12px 17px;
+  background:var(--red);
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+  transition:.2s
+}
 button:hover{filter:brightness(1.15)}
 button:disabled{opacity:.45;cursor:wait}
 .secondary{background:#292929}
 main{width:92%;max-width:1150px;margin:35px auto}
-.login{max-width:410px;margin:65px auto;background:var(--panel);padding:30px;border:1px solid var(--border);border-radius:14px}
+.login{
+  max-width:410px;
+  margin:65px auto;
+  background:var(--panel);
+  padding:30px;
+  border:1px solid var(--border);
+  border-radius:14px
+}
 h1{font-size:25px;margin:0 0 10px}
 h2{font-size:19px;margin:30px 0 16px}
 p{color:var(--muted);line-height:1.5}
-input{width:100%;padding:15px;margin:8px 0 17px;background:#080808;border:1px solid #333;border-radius:8px;color:white;font-size:16px}
+input{
+  width:100%;
+  padding:15px;
+  margin:8px 0 17px;
+  background:#080808;
+  border:1px solid #333;
+  border-radius:8px;
+  color:white;
+  font-size:16px
+}
 label{font-size:13px;color:#ccc}
 .full{width:100%}
 .error{color:#ff6666;font-size:13px;margin-top:12px}
 .hidden{display:none!important}
-.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:25px}
+.topline{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:25px
+}
 .topline p{margin:7px 0 0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
-.stat{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);padding:21px;border-radius:12px}
+.stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+  margin-bottom:28px
+}
+.stat{
+  background:linear-gradient(145deg,#171717,#101010);
+  border:1px solid var(--border);
+  padding:21px;
+  border-radius:12px
+}
 .stat small{color:var(--muted);font-size:12px}
 .stat strong{display:block;font-size:27px;margin-top:10px}
-.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.order{background:linear-gradient(145deg,#151515,#101010);border:1px solid #303030;border-radius:13px;margin-bottom:16px;overflow:hidden}
-.orderhead{padding:17px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.section-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px
+}
+.order{
+  background:linear-gradient(145deg,#151515,#101010);
+  border:1px solid #303030;
+  border-radius:13px;
+  margin-bottom:16px;
+  overflow:hidden
+}
+.orderhead{
+  padding:17px 18px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap
+}
 .order h3{margin:0 0 7px;font-size:17px}
 .order p{font-size:13px;margin:6px 0}
 .orderbody{padding:18px}
 .order-id{font-size:11px;color:#888;overflow-wrap:anywhere}
 .total-label{font-size:10px;color:#888;letter-spacing:1px}
 .total-value{font-size:20px;font-weight:bold;color:#ff5555;margin-top:5px}
-.status{display:inline-block;padding:7px 10px;border-radius:20px;font-size:10px;font-weight:bold;letter-spacing:.5px}
+.status{
+  display:inline-block;
+  padding:7px 10px;
+  border-radius:20px;
+  font-size:10px;
+  font-weight:bold;
+  letter-spacing:.5px
+}
 .status-wait{background:#352713;color:var(--yellow)}
 .status-good{background:#123123;color:var(--green)}
 .status-neutral{background:#292929;color:#bbb}
-.customer-title,.items-title,.tracking-title{font-size:10px;color:#999;letter-spacing:1.5px;margin-bottom:9px}
+.customer-title,.items-title,.tracking-title{
+  font-size:10px;
+  color:#999;
+  letter-spacing:1.5px;
+  margin-bottom:9px
+}
 .customer-name{font-size:16px;font-weight:bold}
 .customer-phone{font-size:13px;color:#aaa;margin-top:5px}
 .items{margin-top:20px}
-.item-line{background:#202020;border:1px solid #292929;border-radius:8px;padding:12px;margin-top:7px;display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.item-line{
+  background:#202020;
+  border:1px solid #292929;
+  border-radius:8px;
+  padding:12px;
+  margin-top:7px;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  font-size:13px
+}
 .item-line span:last-child{color:#bbb;text-align:right}
-.tracking{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
-.track-box{background:#1c1c1c;border:1px solid #333;border-radius:9px;padding:13px}
-.track-box small{display:block;font-size:10px;letter-spacing:1px;color:#aaa;margin-bottom:7px}
+.tracking{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-top:20px
+}
+.track-box{
+  background:#1c1c1c;
+  border:1px solid #333;
+  border-radius:9px;
+  padding:13px
+}
+.track-box small{
+  display:block;
+  font-size:10px;
+  letter-spacing:1px;
+  color:#aaa;
+  margin-bottom:7px
+}
 .track-box strong{font-size:13px}
 .track-box.paid{background:#14251c;border-color:#28563b}
 .track-box.paid small,.track-box.paid strong{color:var(--green)}
@@ -68,43 +187,170 @@ label{font-size:13px;color:#ccc}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
 .actions button{flex:1;min-width:150px}
 .activate-btn{background:#262626;border:1px solid #444}
-.history-btn{background:transparent;border:1px solid #444;color:#bbb;margin-top:12px;padding:9px 12px;font-size:12px}
-.history{margin-top:12px;padding:13px;background:#0b0b0b;border:1px solid #292929;border-radius:8px;font-size:12px;color:#bbb}
+.history-btn{
+  background:transparent;
+  border:1px solid #444;
+  color:#bbb;
+  margin-top:12px;
+  padding:9px 12px;
+  font-size:12px
+}
+.history{
+  margin-top:12px;
+  padding:13px;
+  background:#0b0b0b;
+  border:1px solid #292929;
+  border-radius:8px;
+  font-size:12px;
+  color:#bbb
+}
 .history-entry{padding:7px 0;border-bottom:1px solid #292929}
 .history-entry:last-child{border-bottom:0}
 .help-text{font-size:11px;color:#888;margin-top:12px}
-.empty{text-align:center;padding:35px;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.empty{
+  text-align:center;
+  padding:35px;
+  color:var(--muted);
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:10px
+}
 .dashboard-error{margin:15px 0}
 
-/* GESTION DES ABONNEMENTS */
+/* NAVIGATION */
 .nav-sections{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0}
-.nav-sections button{background:#202020;border:1px solid #333;color:#bbb}
-.nav-sections button.active{background:var(--red);border-color:var(--red);color:white}
-.subscription-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 25px}
-.subscription-stat{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);padding:17px;border-radius:11px}
+.nav-sections button{
+  background:#202020;
+  border:1px solid #333;
+  color:#bbb
+}
+.nav-sections button.active{
+  background:var(--red);
+  border-color:var(--red);
+  color:white
+}
+
+/* ABONNEMENTS */
+.subscription-stats{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+  margin:20px 0 25px
+}
+.subscription-stat{
+  background:linear-gradient(145deg,#171717,#101010);
+  border:1px solid var(--border);
+  padding:17px;
+  border-radius:11px
+}
 .subscription-stat small{color:var(--muted);font-size:11px}
 .subscription-stat strong{display:block;font-size:25px;margin-top:9px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
-.filters button{background:#202020;border:1px solid #333;color:#bbb;padding:9px 13px;font-size:12px}
-.filters button.active{background:var(--red);border-color:var(--red);color:white}
-.subscription-card{background:linear-gradient(145deg,#151515,#101010);border:1px solid #303030;border-radius:13px;margin-bottom:14px;overflow:hidden}
-.subscription-head{padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.filters button{
+  background:#202020;
+  border:1px solid #333;
+  color:#bbb;
+  padding:9px 13px;
+  font-size:12px
+}
+.filters button.active{
+  background:var(--red);
+  border-color:var(--red);
+  color:white
+}
+.subscription-card{
+  background:linear-gradient(145deg,#151515,#101010);
+  border:1px solid #303030;
+  border-radius:13px;
+  margin-bottom:14px;
+  overflow:hidden
+}
+.subscription-head{
+  padding:16px 18px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  border-bottom:1px solid var(--border)
+}
 .subscription-head h3{font-size:16px;margin:0 0 6px}
 .subscription-head p{font-size:12px;margin:0}
 .subscription-body{padding:17px 18px}
-.subscription-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.subscription-info{background:#1b1b1b;border:1px solid #303030;border-radius:8px;padding:12px}
-.subscription-info small{display:block;font-size:10px;color:#999;letter-spacing:.8px;margin-bottom:7px}
+.subscription-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px
+}
+.subscription-info{
+  background:#1b1b1b;
+  border:1px solid #303030;
+  border-radius:8px;
+  padding:12px
+}
+.subscription-info small{
+  display:block;
+  font-size:10px;
+  color:#999;
+  letter-spacing:.8px;
+  margin-bottom:7px
+}
 .subscription-info strong{font-size:13px;overflow-wrap:anywhere}
-.subscription-details{margin-top:12px;padding:13px;background:#0b0b0b;border:1px solid #292929;border-radius:8px;font-size:12px;color:#bbb}
+.subscription-details{
+  margin-top:12px;
+  padding:13px;
+  background:#0b0b0b;
+  border:1px solid #292929;
+  border-radius:8px;
+  font-size:12px;
+  color:#bbb
+}
 .subscription-details p{font-size:12px;margin:7px 0}
-.subscription-details a{color:#36c982;text-decoration:none}
-.subscription-card .history-btn{margin-top:12px}
 .status-expiring{background:#352713;color:var(--yellow)}
 .status-expired{background:#3a1919;color:#ff7777}
 .status-active{background:#123123;color:var(--green)}
 .subscription-error{margin:12px 0;color:#ff7777;font-size:13px}
 .reminder-note{font-size:11px;color:#aaa;margin-top:13px;line-height:1.5}
+
+/* RAPPELS WHATSAPP */
+.reminder-panel{
+  background:linear-gradient(145deg,#151515,#101010);
+  border:1px solid #303030;
+  border-radius:13px;
+  padding:17px;
+  margin:20px 0
+}
+.reminder-panel h2{margin:0 0 8px}
+.reminder-panel p{font-size:12px}
+.reminder-item{
+  background:#1c1c1c;
+  border:1px solid #333;
+  border-radius:9px;
+  padding:14px;
+  margin-top:10px
+}
+.reminder-item strong{display:block;margin-bottom:7px}
+.reminder-item p{margin:5px 0;font-size:12px}
+.whatsapp-btn{
+  display:inline-block;
+  margin-top:10px;
+  background:#168b50;
+  color:white;
+  text-decoration:none;
+  padding:11px 15px;
+  border-radius:8px;
+  font-size:12px;
+  font-weight:bold
+}
+.reminder-empty{
+  padding:15px;
+  color:#aaa;
+  font-size:13px;
+  background:#101010;
+  border-radius:8px;
+  margin-top:10px
+}
+
 @media(max-width:750px){
   .subscription-stats{grid-template-columns:1fr 1fr}
 }
@@ -121,6 +367,7 @@ label{font-size:13px;color:#ccc}
 }
 </style>
 </head>
+
 <body>
 <header>
   <div>
@@ -134,11 +381,14 @@ label{font-size:13px;color:#ccc}
   <section id="loginSection" class="login">
     <h1>Connexion</h1>
     <p>Accède à ton espace administrateur STREAM242.</p>
+
     <form id="loginForm">
       <label for="username">Identifiant</label>
       <input id="username" autocomplete="username" required>
+
       <label for="password">Mot de passe</label>
       <input id="password" type="password" autocomplete="current-password" required>
+
       <button class="full" id="loginBtn" type="submit">Se connecter</button>
       <div id="loginError" class="error"></div>
     </form>
@@ -209,6 +459,23 @@ label{font-size:13px;color:#ccc}
         </div>
       </div>
 
+      <div class="reminder-panel">
+        <h2>Rappels WhatsApp</h2>
+        <p>
+          Prépare les messages à envoyer aux clients à 7 jours,
+          3 jours et 1 jour de l'expiration.
+        </p>
+        <button id="prepareRemindersBtn" type="button">
+          Préparer les rappels WhatsApp
+        </button>
+        <div id="remindersList"></div>
+        <p class="reminder-note">
+          Les messages ne sont pas envoyés automatiquement.
+          WhatsApp s'ouvre avec un message prérempli : tu peux le vérifier
+          et l'envoyer toi-même.
+        </p>
+      </div>
+
       <div class="section-title">
         <h2>Liste des abonnements</h2>
       </div>
@@ -222,11 +489,6 @@ label{font-size:13px;color:#ccc}
 
       <div id="subscriptionsList"></div>
       <div id="subscriptionsError" class="subscription-error"></div>
-      <p class="reminder-note">
-        Les abonnements arrivant bientôt à expiration sont signalés ici.
-        L'envoi automatique de rappels WhatsApp sera ajouté avec la connexion
-        à un fournisseur WhatsApp.
-      </p>
     </section>
   </section>
 </main>
@@ -255,8 +517,26 @@ function showDashboard(){
 
 function formatDate(value){
   if(!value)return "Date inconnue";
-  const date=new Date(value.replace(" ","T")+"Z");
-  return Number.isNaN(date.getTime())?value:date.toLocaleString("fr-FR");
+
+  const raw=String(value);
+  const date=new Date(
+    raw.includes("T")||raw.includes("Z")
+      ?raw
+      :raw.replace(" ","T")+"Z"
+  );
+
+  return Number.isNaN(date.getTime())
+    ?raw
+    :date.toLocaleString("fr-FR");
+}
+
+function formatSimpleDate(value){
+  if(!value)return "Date inconnue";
+  const raw=String(value).slice(0,10);
+  const parts=raw.split("-");
+
+  if(parts.length!==3)return raw;
+  return parts[2]+"/"+parts[1]+"/"+parts[0];
 }
 
 function addText(parent,tag,value,className){
@@ -286,6 +566,7 @@ function activationLabel(value){
 function makeStatus(value,type){
   const element=document.createElement("span");
   element.className="status";
+
   if(value==="confirmed"||value==="activated"){
     element.classList.add("status-good");
   }else if(value==="pending"){
@@ -293,7 +574,11 @@ function makeStatus(value,type){
   }else{
     element.classList.add("status-neutral");
   }
-  element.textContent=type==="payment"?paymentLabel(value):activationLabel(value);
+
+  element.textContent=type==="payment"
+    ?paymentLabel(value)
+    :activationLabel(value);
+
   return element;
 }
 
@@ -329,7 +614,9 @@ function renderOrders(orders){
     const totalBox=document.createElement("div");
     totalBox.style.textAlign="right";
     addText(totalBox,"div","MONTANT TOTAL","total-label");
-    addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
+    addText(totalBox,"div",
+      formatMoney(order.total??order.totalXaf),
+      "total-value");
 
     head.append(identity,totalBox);
     card.appendChild(head);
@@ -340,12 +627,18 @@ function renderOrders(orders){
     addText(body,"div","COMMANDE : "+(order.id||"—"),"order-id");
     addText(body,"p","Date : "+formatDate(order.createdAt));
 
-    const customerTitle=addText(body,"div","INFORMATIONS CLIENT","customer-title");
+    const customerTitle=addText(
+      body,"div","INFORMATIONS CLIENT","customer-title"
+    );
     customerTitle.style.marginTop="18px";
+
     addText(body,"div",
       `${order.firstName||""} ${order.lastName||""}`.trim()||"Client",
       "customer-name");
-    addText(body,"div","WhatsApp : "+(order.whatsapp||"Non renseigné"),"customer-phone");
+
+    addText(body,"div",
+      "WhatsApp : "+(order.whatsapp||"Non renseigné"),
+      "customer-phone");
 
     const items=document.createElement("div");
     items.className="items";
@@ -363,19 +656,19 @@ function renderOrders(orders){
 
     const tracking=document.createElement("div");
     tracking.className="tracking";
-    addText(tracking,"div","SUIVI DU PAIEMENT","tracking-title");
-    addText(tracking,"div","SUIVI DE L'ACTIVATION","tracking-title");
 
     const payment=order.paymentStatus||"pending";
     const activation=order.activationStatus||"pending";
 
     const paymentBox=document.createElement("div");
-    paymentBox.className="track-box "+(payment==="confirmed"?"paid":"waiting");
+    paymentBox.className="track-box "+
+      (payment==="confirmed"?"paid":"waiting");
     addText(paymentBox,"small","PAIEMENT");
     addText(paymentBox,"strong",paymentLabel(payment));
 
     const activationBox=document.createElement("div");
-    activationBox.className="track-box "+(activation==="activated"?"paid":"waiting");
+    activationBox.className="track-box "+
+      (activation==="activated"?"paid":"waiting");
     addText(activationBox,"small","ABONNEMENT");
     addText(activationBox,"strong",activationLabel(activation));
 
@@ -386,15 +679,24 @@ function renderOrders(orders){
     actions.className="actions";
 
     const payButton=document.createElement("button");
-    payButton.textContent=payment==="confirmed"?"Paiement confirmé":"Confirmer le paiement";
+    payButton.textContent=payment==="confirmed"
+      ?"Paiement confirmé"
+      :"Confirmer le paiement";
     payButton.disabled=payment==="confirmed";
-    payButton.addEventListener("click",()=>updateOrder(order.id,"confirm_payment",payButton));
+    payButton.addEventListener("click",()=>{
+      updateOrder(order.id,"confirm_payment",payButton);
+    });
 
     const activateButton=document.createElement("button");
     activateButton.className="activate-btn";
-    activateButton.textContent=activation==="activated"?"Abonnement activé":"Activer l'abonnement";
-    activateButton.disabled=payment!=="confirmed"||activation==="activated";
-    activateButton.addEventListener("click",()=>updateOrder(order.id,"activate",activateButton));
+    activateButton.textContent=activation==="activated"
+      ?"Abonnement activé"
+      :"Activer l'abonnement";
+    activateButton.disabled=
+      payment!=="confirmed"||activation==="activated";
+    activateButton.addEventListener("click",()=>{
+      updateOrder(order.id,"activate",activateButton);
+    });
 
     actions.append(payButton,activateButton);
     body.appendChild(actions);
@@ -408,334 +710,26 @@ function renderOrders(orders){
     const historyButton=document.createElement("button");
     historyButton.className="history-btn";
     historyButton.textContent="Voir l'historique";
+
     const historyBox=document.createElement("div");
     historyBox.className="history hidden";
+
     historyButton.addEventListener("click",async()=>{
       if(!historyBox.classList.contains("hidden")){
         historyBox.classList.add("hidden");
         historyButton.textContent="Voir l'historique";
         return;
       }
+
       historyBox.classList.remove("hidden");
       historyButton.textContent="Masquer l'historique";
       historyBox.textContent="Chargement de l'historique...";
+
       try{
-        const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));
+        const response=await fetch(
+          "/api/admin/orders/history?orderId="+encodeURIComponent(order.id)
+        );
         const result=await response.json();
-        if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");
-        historyBox.replaceChildren();
-        const entries=result.history||[];
-        if(!entries.length){
-          addText(historyBox,"div","Aucune opération enregistrée.");
-        }else{
-          entries.forEach(entry=>{
-            addText(historyBox,"div",
-              (entry.action||"Opération")+" — "+formatDate(entry.createdAt),
-              "history-entry");
-          });
-        }
-      }catch(error){
-        historyBox.textContent=error.message||"Erreur de chargement.";
-      }
-    });
 
-    body.append(historyButton,historyBox);
-    card.append(head,body);
-    ordersList.appendChild(card);
-  });
-}
-
-async function updateOrder(orderId,action,button){
-  const message=action==="confirm_payment"
-    ?"Confirmer que le paiement de cette commande a bien été reçu ?"
-    :"Confirmer que l'abonnement a bien été activé ?";
-
-  if(!window.confirm(message))return;
-
-  const oldText=button.textContent;
-  button.disabled=true;
-  button.textContent="Traitement...";
-
-  try{
-    const response=await fetch("/api/admin/orders/update",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({orderId,action})
-    });
-
-    const result=await response.json();
-    if(!response.ok||!result.success){
-      throw new Error(result.error||"Impossible de mettre à jour la commande.");
-    }
-
-    await loadOrders();
-    if(action==="activate")await loadSubscriptions();
-  }catch(error){
-    alert(error.message||"Une erreur est survenue.");
-    button.disabled=false;
-    button.textContent=oldText;
-  }
-}
-
-async function loadOrders(){
-  const error=document.getElementById("dashboardError");
-  error.textContent="";
-
-  try{
-    const response=await fetch("/api/admin/orders");
-    if(response.status===401){
-      showLogin();
-      return;
-    }
-
-    const result=await response.json();
-    if(!response.ok||!result.success){
-      throw new Error(result.error||"Erreur de chargement.");
-    }
-
-    renderOrders(result.orders||[]);
-  }catch(err){
-    error.textContent=err.message||"Impossible de charger les commandes.";
-  }
-}
-
-/* ABONNEMENTS */
-
-function subscriptionStatusLabel(status){
-  if(status==="active")return "ACTIF";
-  if(status==="expiring")return "BIENTÔT EXPIRÉ";
-  if(status==="expired")return "EXPIRÉ";
-  return status||"NON RENSEIGNÉ";
-}
-
-function subscriptionStatusClass(status){
-  if(status==="active")return "status-active";
-  if(status==="expiring")return "status-expiring";
-  if(status==="expired")return "status-expired";
-  return "status-neutral";
-}
-
-function subscriptionInfo(parent,label,value){
-  const box=document.createElement("div");
-  box.className="subscription-info";
-  addText(box,"small",label);
-  addText(box,"strong",value||"Non renseigné");
-  parent.appendChild(box);
-}
-
-function renderSubscriptions(){
-  subscriptionsList.replaceChildren();
-
-  const filtered=allSubscriptions.filter(subscription=>{
-    if(currentSubscriptionFilter==="all")return true;
-    return subscription.status===currentSubscriptionFilter;
-  });
-
-  if(!filtered.length){
-    addText(subscriptionsList,"div",
-      allSubscriptions.length
-        ?"Aucun abonnement dans cette catégorie."
-        :"Aucun abonnement enregistré pour le moment.",
-      "empty");
-    return;
-  }
-
-  filtered.forEach(subscription=>{
-    const card=document.createElement("article");
-    card.className="subscription-card";
-
-    const head=document.createElement("div");
-    head.className="subscription-head";
-
-    const identity=document.createElement("div");
-    addText(identity,"h3",subscription.serviceName||"Abonnement");
-    addText(identity,"p",
-      `${subscription.duration||""} • ${subscription.firstName||""} ${subscription.lastName||""}`.trim());
-
-    const status=document.createElement("span");
-    status.className="status "+subscriptionStatusClass(subscription.status);
-    status.textContent=subscriptionStatusLabel(subscription.status);
-
-    head.append(identity,status);
-
-    const body=document.createElement("div");
-    body.className="subscription-body";
-
-    const grid=document.createElement("div");
-    grid.className="subscription-grid";
-
-    subscriptionInfo(grid,"CLIENT",
-      `${subscription.firstName||""} ${subscription.lastName||""}`.trim());
-    subscriptionInfo(grid,"WHATSAPP",subscription.whatsapp);
-    subscriptionInfo(grid,"DATE D'ACTIVATION",formatDate(subscription.activationDate));
-    subscriptionInfo(grid,"DATE D'EXPIRATION",formatDate(subscription.expirationDate));
-    subscriptionInfo(grid,"MONTANT ENREGISTRÉ",formatMoney(subscription.priceXaf));
-
-    body.appendChild(grid);
-
-    const details=document.createElement("div");
-    details.className="subscription-details hidden";
-
-    addText(details,"p","Référence abonnement : "+(subscription.id||"—"));
-    addText(details,"p","Référence commande : "+(subscription.orderId||"—"));
-    addText(details,"p","Durée : "+(subscription.duration||"Non renseignée"));
-    addText(details,"p","État : "+subscriptionStatusLabel(subscription.status));
-
-    if(subscription.whatsapp){
-      const cleanNumber=String(subscription.whatsapp).replace(/[^\d+]/g,"");
-      const message=encodeURIComponent(
-        `Bonjour ${subscription.firstName||""}, votre abonnement ${subscription.serviceName||""} arrive à échéance le ${formatDate(subscription.expirationDate)}. Contactez-nous pour son renouvellement.`
-      );
-      const link=document.createElement("a");
-      link.href="https://wa.me/"+cleanNumber.replace("+","")+"?text="+message;
-      link.target="_blank";
-      link.rel="noopener noreferrer";
-      link.textContent="Préparer un rappel WhatsApp";
-      details.appendChild(link);
-    }
-
-    const detailsButton=document.createElement("button");
-    detailsButton.className="history-btn";
-    detailsButton.textContent="Voir la fiche";
-    detailsButton.addEventListener("click",()=>{
-      const opening=details.classList.contains("hidden");
-      details.classList.toggle("hidden");
-      detailsButton.textContent=opening?"Masquer la fiche":"Voir la fiche";
-    });
-
-    body.append(detailsButton,details);
-    card.append(head,body);
-    subscriptionsList.appendChild(card);
-  });
-}
-
-async function loadSubscriptions(){
-  const error=document.getElementById("subscriptionsError");
-  error.textContent="";
-  subscriptionsList.textContent="Chargement des abonnements...";
-
-  try{
-    const response=await fetch("/api/admin/subscriptions");
-
-    if(response.status===401){
-      showLogin();
-      return;
-    }
-
-    const result=await response.json();
-    if(!response.ok||!result.success){
-      throw new Error(result.error||"Impossible de charger les abonnements.");
-    }
-
-    allSubscriptions=Array.isArray(result.subscriptions)?result.subscriptions:[];
-
-    const stats=result.stats||{};
-    document.getElementById("activeSubscriptions").textContent=stats.active??0;
-    document.getElementById("expiringSubscriptions").textContent=stats.expiring??0;
-    document.getElementById("expiredSubscriptions").textContent=stats.expired??0;
-    document.getElementById("totalSubscriptions").textContent=stats.total??allSubscriptions.length;
-
-    renderSubscriptions();
-  }catch(err){
-    subscriptionsList.replaceChildren();
-    error.textContent=err.message||"Erreur de chargement des abonnements.";
-  }
-}
-
-/* NAVIGATION ENTRE LES SECTIONS */
-
-function showOrdersSection(){
-  document.getElementById("ordersSection").classList.remove("hidden");
-  document.getElementById("subscriptionsSection").classList.add("hidden");
-  document.getElementById("ordersTab").classList.add("active");
-  document.getElementById("subscriptionsTab").classList.remove("active");
-}
-
-function showSubscriptionsSection(){
-  document.getElementById("ordersSection").classList.add("hidden");
-  document.getElementById("subscriptionsSection").classList.remove("hidden");
-  document.getElementById("ordersTab").classList.remove("active");
-  document.getElementById("subscriptionsTab").classList.add("active");
-  loadSubscriptions();
-}
-
-document.getElementById("ordersTab").addEventListener("click",showOrdersSection);
-document.getElementById("subscriptionsTab").addEventListener("click",showSubscriptionsSection);
-document.getElementById("refreshSubscriptionsBtn").addEventListener("click",loadSubscriptions);
-
-document.querySelectorAll(".filters button").forEach(button=>{
-  button.addEventListener("click",()=>{
-    document.querySelectorAll(".filters button").forEach(item=>item.classList.remove("active"));
-    button.classList.add("active");
-    currentSubscriptionFilter=button.dataset.filter;
-    renderSubscriptions();
-  });
-});
-
-async function checkSession(){
-  try{
-    const response=await fetch("/api/admin/session");
-    const result=await response.json();
-    if(result.authenticated){
-      showDashboard();
-      await loadOrders();
-    }else{
-      showLogin();
-    }
-  }catch{
-    showLogin();
-  }
-}
-
-document.getElementById("loginForm").addEventListener("submit",async event=>{
-  event.preventDefault();
-
-  const button=document.getElementById("loginBtn");
-  const error=document.getElementById("loginError");
-
-  button.disabled=true;
-  button.textContent="Connexion...";
-  error.textContent="";
-
-  try{
-    const response=await fetch("/api/admin/login",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        username:document.getElementById("username").value,
-        password:document.getElementById("password").value
-      })
-    });
-
-    const result=await response.json();
-    if(!response.ok||!result.success){
-      throw new Error(result.error||"Connexion refusée.");
-    }
-
-    document.getElementById("password").value="";
-    showDashboard();
-    await loadOrders();
-  }catch(err){
-    error.textContent=err.message||"Erreur de connexion.";
-  }finally{
-    button.disabled=false;
-    button.textContent="Se connecter";
-  }
-});
-
-logoutBtn.addEventListener("click",async()=>{
-  await fetch("/api/admin/logout",{method:"POST"});
-  showLogin();
-});
-
-document.getElementById("refreshBtn").addEventListener("click",async()=>{
-  await loadOrders();
-  if(!document.getElementById("subscriptionsSection").classList.contains("hidden")){
-    await loadSubscriptions();
-  }
-});
-
-checkSession();
-</script>
-</body>
-</html>
+        if(!response.ok||!result.success){
+          throw new Error(result.error||
