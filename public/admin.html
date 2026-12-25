@@ -530,6 +530,7 @@ function renderOrders(orders,target=ordersList){
           const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=available.length?"Choisir le profil à attribuer":"Aucun profil disponible pour ce service";profileSelect.append(placeholder);
           available.forEach(profile=>{const option=document.createElement("option");option.value=profile.id;option.textContent=profile.accountLabel+" · "+profile.profileLabel;profileSelect.append(option);});
           if(item.stockProfileId&&available.some(p=>p.id===item.stockProfileId))profileSelect.value=item.stockProfileId;
+          profileSelect.dataset.savedValue=profileSelect.value;
           const note=document.createElement("div");note.className="stock-assignment-note";note.textContent=available.length?(item.stockProfileLabel?"Choix enregistré : "+item.stockProfileLabel+" · Réservation à l'activation.":"Choisis un profil, même avant la confirmation du paiement."):"Ajoute ou libère un profil dans le stock avant l'activation.";
           profileSelect.addEventListener("change",()=>saveOrderProfile(order.id,index,profileSelect,note));
           detail.append(profileSelect,note);
