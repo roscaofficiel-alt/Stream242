@@ -3,18 +3,18 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="theme-color" content="#080808">
 <title>STREAM242 | Premium Digital Store</title>
 <style>
 :root{--red:#e50914;--bg:#080808;--panel:#141414;--soft:#202020;--silver:#c7c7c7;--muted:#858585}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:white;font-family:Arial,Helvetica,sans-serif}
-button{font:inherit;cursor:pointer}
+button,input{font:inherit}
+button{cursor:pointer}
 header{height:72px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #252525;background:#090909;position:sticky;top:0;z-index:5}
 .logo{font-size:25px;font-weight:900;letter-spacing:-1.5px}
 .logo span{color:var(--red)}
-.header-right{display:flex;align-items:center;gap:18px}
 .cart-button{background:#171717;border:1px solid #333;color:white;border-radius:9px;padding:11px 15px;font-weight:bold}
 .cart-count{background:var(--red);border-radius:20px;padding:3px 7px;margin-left:5px;font-size:12px}
 .hero{padding:65px 6% 48px;background:radial-gradient(ellipse at 80% 30%,#451014 0%,#18090a 30%,#080808 70%)}
@@ -44,7 +44,7 @@ footer{border-top:1px solid #242424;padding:25px 6%;color:#777;font-size:12px;di
 footer strong{color:white}
 .overlay{position:fixed;inset:0;background:#000c;z-index:10;display:none;align-items:center;justify-content:center;padding:15px}
 .overlay.show{display:flex}
-.modal{background:#151515;border:1px solid #333;border-radius:15px;width:100%;max-width:440px;padding:24px;max-height:90vh;overflow:auto;box-shadow:0 20px 70px #000}
+.modal{background:#151515;border:1px solid #333;border-radius:15px;width:100%;max-width:460px;padding:24px;max-height:90vh;overflow:auto;box-shadow:0 20px 70px #000}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .modal-head h2{font-size:20px;margin:0}
 .close{background:#292929;color:white;border:0;border-radius:7px;width:34px;height:34px;font-size:20px}
@@ -66,6 +66,19 @@ footer strong{color:white}
 .cart-actions{display:flex;gap:9px;margin-top:15px}
 .secondary{flex:1;background:#242424;color:white;border:1px solid #444;border-radius:8px;padding:12px;font-size:12px}
 .cart-total{margin-top:18px;border-top:1px solid #333;padding-top:15px;display:flex;justify-content:space-between;font-size:13px}
+.field{margin:15px 0}
+.field label{display:block;color:#bbb;font-size:12px;margin-bottom:8px}
+.field input{width:100%;background:#202020;border:1px solid #393939;border-radius:8px;padding:14px;color:white;outline:none}
+.field input:focus{border-color:var(--red)}
+.field input::placeholder{color:#777}
+.order-summary{background:#202020;border:1px solid #333;border-radius:9px;padding:14px;margin:15px 0}
+.order-summary h3{font-size:13px;margin:0 0 12px}
+.summary-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #333;font-size:12px;color:#ddd}
+.summary-line:last-child{border:0}
+.summary-line small{color:#999}
+.success-icon{width:55px;height:55px;border-radius:50%;background:#173522;color:#65dc8a;display:grid;place-items:center;font-size:28px;margin:10px auto 18px}
+.success-message{text-align:center;color:#aaa;font-size:13px;line-height:1.7}
+.error-message{color:#ff777c;font-size:12px;margin-top:10px;display:none}
 .toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,20px);background:#202020;border:1px solid #444;padding:13px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:20;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:500px){header{padding:0 4%;height:65px}.logo{font-size:21px}.hero{padding:48px 5% 38px}main{padding:30px 5% 50px}.catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.service{padding:13px;min-height:190px}.service-icon{width:45px;height:45px}.service-icon svg{width:31px;height:31px}.service h3{font-size:15px}.open-service{padding:9px;font-size:11px}.section-heading h2{font-size:19px}}
@@ -74,9 +87,7 @@ footer strong{color:white}
 <body>
 <header>
  <div class="logo">STREAM<span>242</span></div>
- <div class="header-right">
-  <button class="cart-button" onclick="openCart()">Panier <span class="cart-count" id="cartCount">0</span></button>
- </div>
+ <button class="cart-button" onclick="openCart()">Panier <span class="cart-count" id="cartCount">0</span></button>
 </header>
 
 <section class="hero">
@@ -112,19 +123,54 @@ footer strong{color:white}
  </div>
 </div>
 
+<div class="overlay" id="checkoutOverlay" onclick="outsideClose(event,'checkoutOverlay')">
+ <div class="modal">
+  <div class="modal-head"><h2>Finaliser ma commande</h2><button class="close" onclick="closeModal('checkoutOverlay')">×</button></div>
+  <p class="modal-desc">Vérifiez vos abonnements et renseignez vos coordonnées.</p>
+  <div class="order-summary" id="checkoutSummary"></div>
+  <form id="checkoutForm">
+   <div class="field">
+    <label for="firstName">Prénom</label>
+    <input id="firstName" name="firstName" placeholder="Votre prénom" autocomplete="given-name" required>
+   </div>
+   <div class="field">
+    <label for="lastName">Nom</label>
+    <input id="lastName" name="lastName" placeholder="Votre nom" autocomplete="family-name" required>
+   </div>
+   <div class="field">
+    <label for="phone">Numéro WhatsApp</label>
+    <input id="phone" name="phone" type="tel" placeholder="Ex. 06 000 00 00" autocomplete="tel" required>
+   </div>
+   <div class="error-message" id="formError">Veuillez vérifier les informations saisies.</div>
+   <button class="primary" type="submit">Valider mes informations</button>
+  </form>
+ </div>
+</div>
+
+<div class="overlay" id="successOverlay" onclick="outsideClose(event,'successOverlay')">
+ <div class="modal">
+  <div class="modal-head"><h2>Récapitulatif</h2><button class="close" onclick="closeModal('successOverlay')">×</button></div>
+  <div class="success-icon">✓</div>
+  <h3 style="text-align:center">Informations enregistrées !</h3>
+  <p class="success-message" id="successText"></p>
+  <div class="order-summary" id="successSummary"></div>
+  <p class="success-message">Cette étape prépare votre commande. L'envoi WhatsApp et le paiement seront activés ultérieurement.</p>
+  <button class="primary" onclick="closeModal('successOverlay')">Retour à la boutique</button>
+ </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const services=[
- {id:"netflix",name:"Netflix",type:"Streaming",description:"Films, séries et documentaires à découvrir.",color:"#e50914",logo:'<svg viewBox="0 0 50 50"><path fill="#E50914" d="M10 5h9l13 29V5h8v40h-9L18 16v29h-8z"/></svg>'},
- {id:"disney",name:"Disney+",type:"Streaming",description:"Retrouvez vos films et univers préférés.",color:"#1688ee",logo:'<svg viewBox="0 0 50 50"><path fill="none" stroke="#1688ee" stroke-width="3" d="M5 30Q25 2 45 30M9 35Q25 19 41 35"/><text x="25" y="28" font-size="13" fill="#1688ee" text-anchor="middle" font-weight="bold">D+</text></svg>'},
- {id:"youtube",name:"YouTube Premium",type:"Vidéo",description:"Profitez d'une expérience vidéo améliorée.",color:"#ff0033",logo:'<svg viewBox="0 0 50 50"><rect x="4" y="10" width="42" height="30" rx="9" fill="#ff0033"/><path d="M21 17L34 25L21 33Z" fill="white"/></svg>'},
- {id:"spotify",name:"Spotify",type:"Musique",description:"Écoutez vos morceaux et playlists préférés.",color:"#1ed760",logo:'<svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="#1ed760"/><path d="M12 19Q26 13 39 21M14 26Q26 21 36 28M16 33Q26 29 33 34" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>'},
- {id:"apple",name:"Apple Music",type:"Musique",description:"Découvrez un vaste catalogue musical.",color:"#fa477e",logo:'<svg viewBox="0 0 50 50"><defs><linearGradient id="ap" x2="1" y2="1"><stop stop-color="#fa477e"/><stop offset="1" stop-color="#8c39e8"/></linearGradient></defs><path fill="url(#ap)" d="M27 7v27a7 7 0 1 1-4-6V14l17-4v19a7 7 0 1 1-4-6V7z"/></svg>'},
- {id:"canva",name:"Canva Pro",type:"Création",description:"Des outils créatifs pour vos projets visuels.",color:"#16c6d8",logo:'<svg viewBox="0 0 50 50"><defs><linearGradient id="cv"><stop stop-color="#00c4cc"/><stop offset="1" stop-color="#7d2ae8"/></linearGradient></defs><circle cx="25" cy="25" r="22" fill="url(#cv)"/><text x="25" y="33" text-anchor="middle" font-size="24" fill="white" font-family="Georgia" font-style="italic">C</text></svg>'},
- {id:"prime",name:"Prime Video",type:"Streaming",description:"Films et séries à regarder en streaming.",color:"#18a9df",logo:'<svg viewBox="0 0 50 50"><text x="25" y="24" text-anchor="middle" font-size="13" fill="#18a9df" font-weight="bold">prime</text><path d="M9 31Q25 43 41 31M35 29l6 2-3 6" fill="none" stroke="#18a9df" stroke-width="2.5" stroke-linecap="round"/></svg>'}
+ {id:"netflix",name:"Netflix",type:"Streaming",description:"Films, séries et documentaires à découvrir.",logo:'<svg viewBox="0 0 50 50"><path fill="#E50914" d="M10 5h9l13 29V5h8v40h-9L18 16v29h-8z"/></svg>'},
+ {id:"disney",name:"Disney+",type:"Streaming",description:"Retrouvez vos films et univers préférés.",logo:'<svg viewBox="0 0 50 50"><path fill="none" stroke="#1688ee" stroke-width="3" d="M5 30Q25 2 45 30M9 35Q25 19 41 35"/><text x="25" y="28" font-size="13" fill="#1688ee" text-anchor="middle" font-weight="bold">D+</text></svg>'},
+ {id:"youtube",name:"YouTube Premium",type:"Vidéo",description:"Profitez d'une expérience vidéo améliorée.",logo:'<svg viewBox="0 0 50 50"><rect x="4" y="10" width="42" height="30" rx="9" fill="#ff0033"/><path d="M21 17L34 25L21 33Z" fill="white"/></svg>'},
+ {id:"spotify",name:"Spotify",type:"Musique",description:"Écoutez vos morceaux et playlists préférés.",logo:'<svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="#1ed760"/><path d="M12 19Q26 13 39 21M14 26Q26 21 36 28M16 33Q26 29 33 34" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>'},
+ {id:"apple",name:"Apple Music",type:"Musique",description:"Découvrez un vaste catalogue musical.",logo:'<svg viewBox="0 0 50 50"><defs><linearGradient id="ap" x2="1" y2="1"><stop stop-color="#fa477e"/><stop offset="1" stop-color="#8c39e8"/></linearGradient></defs><path fill="url(#ap)" d="M27 7v27a7 7 0 1 1-4-6V14l17-4v19a7 7 0 1 1-4-6V7z"/></svg>'},
+ {id:"canva",name:"Canva Pro",type:"Création",description:"Des outils créatifs pour vos projets visuels.",logo:'<svg viewBox="0 0 50 50"><defs><linearGradient id="cv"><stop stop-color="#00c4cc"/><stop offset="1" stop-color="#7d2ae8"/></linearGradient></defs><circle cx="25" cy="25" r="22" fill="url(#cv)"/><text x="25" y="33" text-anchor="middle" font-size="24" fill="white" font-family="Georgia" font-style="italic">C</text></svg>'},
+ {id:"prime",name:"Prime Video",type:"Streaming",description:"Films et séries à regarder en streaming.",logo:'<svg viewBox="0 0 50 50"><text x="25" y="24" text-anchor="middle" font-size="13" fill="#18a9df" font-weight="bold">prime</text><path d="M9 31Q25 43 41 31M35 29l6 2-3 6" fill="none" stroke="#18a9df" stroke-width="2.5" stroke-linecap="round"/></svg>'}
 ];
-
 const durations=["1 mois","3 mois","12 mois"];
 let selectedService=null;
 let selectedDuration="1 mois";
@@ -160,14 +206,15 @@ function openService(id){
 }
 function renderPlans(){
  document.getElementById("plans").innerHTML=durations.map(d=>`
- <button class="plan ${selectedDuration===d?"selected":""}" onclick="selectDuration('${d}')">
+ <button type="button" class="plan ${selectedDuration===d?"selected":""}" onclick="selectDuration('${d}')">
  <span>${d}</span><small>Prix à définir</small></button>`).join("");
 }
 function selectDuration(d){selectedDuration=d;renderPlans();}
 function addToCart(){
  if(!selectedService)return;
- const exists=cart.some(x=>x.id===selectedService.id&&x.duration===selectedDuration);
- if(exists){showToast("Cette formule est déjà dans votre panier");return;}
+ if(cart.some(x=>x.id===selectedService.id&&x.duration===selectedDuration)){
+  showToast("Cette formule est déjà dans votre panier");return;
+ }
  cart.push({id:selectedService.id,duration:selectedDuration});
  saveCart();updateCount();closeModal("serviceOverlay");showToast("Formule ajoutée au panier");
 }
@@ -186,10 +233,43 @@ function renderCart(){
  }).join("")}</div>
  <div class="cart-total"><span>Nombre de formules</span><strong>${cart.length}</strong></div>
  <div class="cart-actions"><button class="secondary" onclick="clearCart()">Vider le panier</button><button class="secondary" onclick="closeModal('cartOverlay')">Continuer</button></div>
- <button class="primary" onclick="showToast('La commande sera disponible dans une prochaine étape')">Continuer vers la commande</button>`;
+ <button class="primary" onclick="openCheckout()">Continuer vers la commande</button>`;
 }
 function removeItem(index){cart.splice(index,1);saveCart();updateCount();renderCart();showToast("Article retiré du panier");}
 function clearCart(){cart=[];saveCart();updateCount();renderCart();showToast("Panier vidé");}
+
+function makeSummary(){
+ return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{
+  const service=services.find(s=>s.id===item.id);
+  return `<div class="summary-line"><span>${service.name}</span><span>${item.duration}</span></div>`;
+ }).join("");
+}
+function openCheckout(){
+ if(!cart.length){showToast("Votre panier est vide");return;}
+ document.getElementById("checkoutSummary").innerHTML=makeSummary();
+ document.getElementById("formError").style.display="none";
+ closeModal("cartOverlay");
+ document.getElementById("checkoutOverlay").classList.add("show");
+}
+document.getElementById("checkoutForm").addEventListener("submit",function(event){
+ event.preventDefault();
+ const firstName=document.getElementById("firstName").value.trim();
+ const lastName=document.getElementById("lastName").value.trim();
+ const phone=document.getElementById("phone").value.trim();
+ if(!firstName||!lastName||phone.replace(/\D/g,"").length<8||!cart.length){
+  document.getElementById("formError").style.display="block";
+  return;
+ }
+ document.getElementById("successText").textContent="Merci "+firstName+" "+lastName+". Vos coordonnées ont bien été prises en compte dans cet aperçu.";
+ document.getElementById("successSummary").innerHTML=makeSummary()+
+ `<div class="summary-line"><span>Client</span><span>${escapeText(firstName+" "+lastName)}</span></div>
+ <div class="summary-line"><span>WhatsApp</span><span>${escapeText(phone)}</span></div>`;
+ closeModal("checkoutOverlay");
+ document.getElementById("successOverlay").classList.add("show");
+});
+function escapeText(value){
+ return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
 function closeModal(id){document.getElementById(id).classList.remove("show");}
 function outsideClose(event,id){if(event.target.id===id)closeModal(id);}
 let toastTimer;
