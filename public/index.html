@@ -176,6 +176,7 @@ const durations=["1 mois","3 mois","12 mois"];
 let selectedService=null;
 let selectedDuration="1 mois";
 let cart=loadCart();
+let prices={};
 
 function loadCart(){
  try{
@@ -188,13 +189,12 @@ function saveCart(){
  try{localStorage.setItem("stream242_cart",JSON.stringify(cart));}
  catch(e){showToast("Sauvegarde indisponible sur cet appareil");}
 }
+function priceFor(id,duration){return Number(prices[id+"|"+duration]||0);}
+function money(value){return Number(value||0).toLocaleString("fr-FR")+" FCFA";}
+function cartTotal(){return cart.reduce((sum,item)=>sum+priceFor(item.id,item.duration),0);}
 function renderCatalog(){
- document.getElementById("catalog").innerHTML=services.map(s=>`
- <article class="service">
-  <div class="service-top"><div class="service-icon">${s.logo}</div><span class="service-type">${s.type}</span></div>
-  <h3>${s.name}</h3><p>${s.description}</p>
-  <div class="service-bottom"><span class="price">Tarifs à définir</span><button class="open-service" onclick="openService('${s.id}')">Découvrir</button></div>
- </article>`).join("");
+ document.getElementById("catalog").innerHTML=services.map(s=>{const available=durations.map(d=>priceFor(s.id,d)).filter(p=>p>0);const label=available.length?"Dès "+money(Math.min(...available)):"Tarifs à définir";return `
+ <article class="service"><div class="service-top"><div class="service-icon">${s.logo}</div><span class="service-type">${s.type}</span></div><h3>${s.name}</h3><p>${s.description}</p><div class="service-bottom"><span class="price">${label}</span><button class="open-service" onclick="openService('${s.id}')">Découvrir</button></div></article>`;}).join("");
 }
 function openService(id){
  selectedService=services.find(s=>s.id===id);
@@ -206,13 +206,13 @@ function openService(id){
  document.getElementById("serviceOverlay").classList.add("show");
 }
 function renderPlans(){
- document.getElementById("plans").innerHTML=durations.map(d=>`
- <button type="button" class="plan ${selectedDuration===d?"selected":""}" onclick="selectDuration('${d}')">
- <span>${d}</span><small>Prix à définir</small></button>`).join("");
+ document.getElementById("plans").innerHTML=durations.map(d=>{const price=priceFor(selectedService.id,d);const unavailable=price<=0;return `
+ <button type="button" class="plan ${selectedDuration===d?"selected":""}" ${unavailable?"disabled":""} onclick="selectDuration('${d}')"><span>${d}</span><small>${unavailable?"Prix à définir":money(price)}</small></button>`;}).join("");
 }
 function selectDuration(d){selectedDuration=d;renderPlans();}
 function addToCart(){
  if(!selectedService)return;
+ if(priceFor(selectedService.id,selectedDuration)<=0){showToast("Cette formule n’est pas encore disponible");return;}
  if(cart.some(x=>x.id===selectedService.id&&x.duration===selectedDuration)){
   showToast("Cette formule est déjà dans votre panier");return;
  }
@@ -230,9 +230,9 @@ function renderCart(){
  area.innerHTML=`
  <div class="cart-list">${cart.map((item,index)=>{
   const service=services.find(s=>s.id===item.id);
-  return `<div class="cart-item"><div><strong>${service.name}</strong><small>Durée : ${item.duration}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
+  return `<div class="cart-item"><div><strong>${service.name}</strong><small>Durée : ${item.duration} · ${money(priceFor(item.id,item.duration))}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
  }).join("")}</div>
- <div class="cart-total"><span>Nombre de formules</span><strong>${cart.length}</strong></div>
+ <div class="cart-total"><span>Total à payer</span><strong>${money(cartTotal())}</strong></div>
  <div class="cart-actions"><button class="secondary" onclick="clearCart()">Vider le panier</button><button class="secondary" onclick="closeModal('cartOverlay')">Continuer</button></div>
  <button class="primary" onclick="openCheckout()">Continuer vers la commande</button>`;
 }
@@ -240,10 +240,7 @@ function removeItem(index){cart.splice(index,1);saveCart();updateCount();renderC
 function clearCart(){cart=[];saveCart();updateCount();renderCart();showToast("Panier vidé");}
 
 function makeSummary(){
- return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{
-  const service=services.find(s=>s.id===item.id);
-  return `<div class="summary-line"><span>${service.name}</span><span>${item.duration}</span></div>`;
- }).join("");
+ return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);return `<div class="summary-line"><span>${service.name} — ${item.duration}</span><strong>${money(priceFor(item.id,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
 }
 function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide");return;}
@@ -289,7 +286,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
     lastName:lastName,
     whatsapp:phone,
     items:orderItems,
-    total:0
+    total:cartTotal()
    })
   });
 
@@ -332,7 +329,12 @@ function showToast(message){
  toast.textContent=message;toast.classList.add("show");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2400);
 }
+async function loadPublicPrices(){
+ try{const response=await fetch("/api/prices");const data=await response.json();if(!response.ok||!data.success)throw new Error();prices={};(data.prices||[]).forEach(item=>{prices[item.serviceId+"|"+item.duration]=Number(item.price||0);});renderCatalog();if(selectedService)renderPlans();}
+ catch(e){showToast("Impossible de charger les tarifs. Réessayez.");}
+}
 renderCatalog();
+loadPublicPrices();
 updateCount();
 </script>
 </body>
