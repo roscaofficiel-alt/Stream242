@@ -51,9 +51,13 @@ async function ensureOrdersTable(env) {
       price_xaf INTEGER DEFAULT 0,
       status TEXT DEFAULT 'active',
       reminder_sent_at TEXT,
+      stock_profile_id TEXT,
+      stock_profile_label TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
+  try { await env.DB.prepare("ALTER TABLE subscriptions ADD COLUMN stock_profile_id TEXT").run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE subscriptions ADD COLUMN stock_profile_label TEXT").run(); } catch {}
 
   await env.DB.prepare(`
     CREATE INDEX IF NOT EXISTS idx_subscriptions_order
@@ -380,9 +384,11 @@ function subscriptionInsert(env, subscription, ignoreDuplicate = false) {
       activation_date,
       expiration_date,
       price_xaf,
-      status
+      status,
+      stock_profile_id,
+      stock_profile_label
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
   `).bind(
     subscription.id,
     subscription.orderId,
@@ -394,7 +400,9 @@ function subscriptionInsert(env, subscription, ignoreDuplicate = false) {
     subscription.whatsapp,
     subscription.activationDate,
     subscription.expirationDate,
-    Number(subscription.price || 0)
+    Number(subscription.price || 0),
+    subscription.stockProfileId||null,
+    subscription.stockProfileLabel||null
   );
 }
 
@@ -781,6 +789,8 @@ export default {
             reservedProfile={id:stockProfileId,label:profile.profile_label};
             item.stockProfileId=stockProfileId;
             item.stockProfileLabel=profile.profile_label;
+            subscription.stockProfileId=stockProfileId;
+            subscription.stockProfileLabel=profile.profile_label;
           }
           item.activationStatus="activated"; item.activatedAt=activationDate;
           const allActivated=items.every(entry=>entry.activationStatus==="activated");
@@ -801,6 +811,8 @@ export default {
           if (order.activation_status === "activated") return json({error:"Cette commande est déjà activée."},409);
           let items=[]; try { items=JSON.parse(order.items_json||"[]"); } catch {}
           if (!Array.isArray(items)||!items.length) return json({error:"Cette commande ne contient aucun abonnement."},400);
+          await ensureStockTables(env);
+          for(const item of items){if(item.activationStatus==="activated")continue;const managed=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();if(Number(managed?.total||0)>0)return json({error:"Active les abonnements individuellement pour choisir un profil de stock."},409);}
           const activationDate=currentSqlDate(),subscriptions=[];
           try { items.forEach(item=>{if(item.activationStatus==="activated")return;subscriptions.push(makeSubscription(order,item,activationDate,crypto.randomUUID()));item.activationStatus="activated";item.activatedAt=activationDate;}); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
@@ -893,6 +905,8 @@ export default {
             expiration_date,
             price_xaf,
             reminder_sent_at,
+            stock_profile_id,
+            stock_profile_label,
             created_at
           FROM subscriptions
           ORDER BY expiration_date ASC
@@ -929,6 +943,8 @@ export default {
             expirationDate: row.expiration_date,
             price: row.price_xaf,
             status,
+            stockProfileId: row.stock_profile_id,
+            stockProfileLabel: row.stock_profile_label,
             reminderSentAt: row.reminder_sent_at,
             createdAt: row.created_at
           };
