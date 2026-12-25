@@ -722,10 +722,15 @@ async function createOffer(){
  const prices={"1 mois":Number(document.getElementById("newPrice1").value||0),"3 mois":Number(document.getElementById("newPrice3").value||0),"12 mois":Number(document.getElementById("newPrice12").value||0)};
  if(!name){error.textContent="Donne un nom à cette formule.";return;}
  if(Object.values(prices).some(p=>!Number.isSafeInteger(p)||p<0)){error.textContent="Les prix doivent être des nombres entiers positifs ou zéro.";return;}
- adminOffers.push({id:makeOfferId(),serviceId,name,description,active:true,prices});
- await savePrices();
- document.getElementById("newOfferName").value="";document.getElementById("newOfferDescription").value="";
- ["newPrice1","newPrice3","newPrice12"].forEach(id=>document.getElementById(id).value="");
+ const offer={id:makeOfferId(),serviceId,name,description,active:true,prices};
+ const button=document.getElementById("createOfferBtn");button.disabled=true;
+ try{
+  const response=await fetch("/api/admin/offers",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({offers:[...adminOffers,offer]})});
+  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Création impossible.");
+  document.getElementById("newOfferName").value="";document.getElementById("newOfferDescription").value="";
+  ["newPrice1","newPrice3","newPrice12"].forEach(id=>document.getElementById(id).value="");
+  await loadPrices();error.textContent="Nouvelle formule ajoutée.";
+ }catch(e){error.textContent=e.message||"Création impossible.";}finally{button.disabled=false;}
 }
 function showSection(name){
   const sections=["orders","subscriptions","finance","customers","payments","prices","settings"];
