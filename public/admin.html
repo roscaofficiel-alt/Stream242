@@ -170,6 +170,40 @@ label{font-size:13px;color:#ccc}
 @media(max-width:850px){#dashboard{grid-template-columns:190px minmax(0,1fr);gap:16px}.admin-sidebar{padding:14px 8px}.nav-sections button{font-size:12px;padding:12px 8px;gap:8px}}
 @media(max-width:650px){#dashboard{width:96%;margin:14px auto;grid-template-columns:145px minmax(0,1fr);gap:9px}.admin-sidebar{top:8px;min-height:calc(100vh - 16px);padding:12px 6px}.sidebar-heading{font-size:8px;margin:4px 5px 12px;letter-spacing:1px}.nav-sections{gap:5px}.nav-sections button{font-size:11px;padding:11px 6px;gap:5px;white-space:normal}.nav-sections button span{width:16px;font-size:15px}.sidebar-footer{font-size:8px;padding:12px 5px}.home-heading{align-items:flex-start;flex-direction:column}.home-heading h1{font-size:22px}.home-grid{grid-template-columns:1fr;gap:9px}.home-tile{min-height:125px;padding:14px}.admin-content{padding-top:3px}}
 @media(max-width:380px){#dashboard{grid-template-columns:128px minmax(0,1fr)}.nav-sections button{font-size:10px}.home-tile small{font-size:11px}}
+
+/* TABLEAU DE BORD STREAM242 — RUBRIQUES VERTICALES */
+#dashboard{display:block;width:94%;max-width:1050px;margin:24px auto}
+#dashboard>.admin-sidebar{display:none}
+#dashboard .admin-content{display:block;width:100%;padding:0}
+#dashboard .home-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:8px 0 20px}
+#dashboard .home-heading h1{color:#fff;font-size:25px}
+#dashboard .home-heading p{color:#b7b7b7}
+#dashboard .home-heading .eyebrow{color:#ff424b;margin:0 0 8px}
+#dashboard .home-grid{display:flex;flex-direction:column;gap:9px}
+#dashboard .home-tile{width:100%;min-height:68px;display:flex;flex-direction:row;align-items:center;gap:13px;text-align:left;padding:13px 14px;background:#151515;border:1px solid #303030;border-radius:11px;color:#fff}
+#dashboard .home-tile:hover{background:#201416;border-color:#8d2028}
+#dashboard .home-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:9px;background:#2b1114;color:#ff454e;font-size:19px;margin:0}
+#dashboard .home-copy{flex:1;min-width:0;display:block}
+#dashboard .home-copy strong{display:block;color:#fff!important;font-size:14px;font-weight:700}
+#dashboard .home-copy small{display:block;color:#b8b8b8!important;font-size:11px;font-weight:400;margin-top:4px}
+#dashboard .home-arrow{color:#ef4b53;font-size:21px}
+#dashboard .pending-dot{display:none;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#36d47a;box-shadow:0 0 9px rgba(54,212,122,.65)}
+#dashboard .pending-dot.visible{display:block}
+#dashboard .section-return{margin:0 0 18px}
+#dashboard .section-return button{background:#202020;border:1px solid #3a3a3a;color:#fff}
+#dashboard #pendingSection,#dashboard #ordersSection,#dashboard #subscriptionsSection,#dashboard #stockSection,#dashboard #customersSection,#dashboard #paymentsSection,#dashboard #pricesSection,#dashboard #settingsSection,#dashboard #financeSection{width:100%;min-width:0}
+#dashboard h1,#dashboard h2,#dashboard h3,#dashboard strong{color:#fff}
+#dashboard label{color:#e0e0e0}
+#dashboard p{color:#b5b5b5}
+#dashboard .stat small,#dashboard .finance-stat small,#dashboard .stock-stat small,#dashboard .subscription-stat small{color:#b5b5b5}
+@media(max-width:650px){
+ #dashboard{width:94%;margin:18px auto}
+ #dashboard .home-heading{align-items:flex-start}
+ #dashboard .home-heading h1{font-size:23px}
+ #dashboard .home-tile{min-height:66px;padding:12px 11px;gap:11px}
+ #dashboard .home-copy strong{font-size:13px}
+ #dashboard .home-copy small{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -196,45 +230,30 @@ label{font-size:13px;color:#ccc}
   </section>
 
   <section id="dashboard" class="hidden">
-    <div class="topline">
-      <div>
-        <h1>Tableau de bord</h1>
-        <p>Gestion des commandes STREAM242</p>
+    <section id="homeSection">
+      <div class="home-heading">
+        <div><div class="eyebrow">ESPACE DE GESTION</div><h1>Tableau de bord</h1><p>Choisis une rubrique pour gérer ton activité.</p></div>
+        <button id="refreshBtn" class="secondary" type="button">Actualiser</button>
       </div>
-      <button id="refreshBtn" class="secondary">Actualiser</button>
-    </div>
-
-    <aside class="admin-sidebar">
-      <div class="sidebar-heading">MENU PRINCIPAL</div>
-      <nav class="nav-sections">
-        <button id="homeTab" class="active" type="button"><span>⌂</span> Tableau de bord</button>
-        <button id="ordersTab" type="button"><span>▤</span> Commandes</button>
-        <button id="subscriptionsTab" type="button"><span>◷</span> Abonnements</button>
-        <button id="stockTab" type="button"><span>▣</span> Stock</button>
-        <button id="financeTab" type="button"><span>▥</span> Finances</button>
-        <button id="customersTab" type="button"><span>♙</span> Clients</button>
-        <button id="paymentsTab" type="button"><span>◆</span> Paiements</button>
-        <button id="pricesTab" type="button"><span>◇</span> Offres</button>
-        <button id="settingsTab" type="button"><span>⚙</span> Paramètres</button>
-      </nav>
-      <div class="sidebar-footer">STREAM242 <span>ADMIN</span></div>
-    </aside>
-    <div class="admin-content">
-      <section id="homeSection">
-        <div class="home-heading"><div><div class="eyebrow">ESPACE DE GESTION</div><h1>Tableau de bord</h1><p>Choisis une rubrique pour gérer ton activité.</p></div><button id="refreshBtn" class="secondary" type="button">Actualiser</button></div>
-        <div class="home-grid">
-          <button class="home-tile" data-section="orders" type="button"><span class="home-icon">▤</span><strong>Commandes</strong><small>Consulter et traiter les commandes</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="subscriptions" type="button"><span class="home-icon">◷</span><strong>Abonnements</strong><small>Suivre les activations et expirations</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▣</span><strong>Stock</strong><small>Gérer les comptes et profils</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="finance" type="button"><span class="home-icon">▥</span><strong>Finances</strong><small>Suivre recettes, achats et dépenses</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="customers" type="button"><span class="home-icon">♙</span><strong>Clients</strong><small>Consulter les fiches clients</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><strong>Paiements</strong><small>Voir les paiements confirmés</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><strong>Offres</strong><small>Gérer les services et les tarifs</small><b>Ouvrir la rubrique →</b></button>
-          <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><strong>Paramètres</strong><small>Configurer les coordonnées</small><b>Ouvrir la rubrique →</b></button>
-        </div>
-      </section>nav>
-
-      <section id="ordersSection">
+      <div class="home-grid">
+        <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▣</span><span class="home-copy"><strong>Type de profil</strong><small>Comptes sources et profils</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="finance" type="button"><span class="home-icon">▥</span><span class="home-copy"><strong>Finances</strong><small>Recettes, achats et dépenses</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="orders" type="button"><span class="home-icon">▤</span><span class="home-copy"><strong>Commandes</strong><small>Consulter toutes les commandes</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="pending" type="button"><span class="home-icon">▤</span><span class="home-copy"><strong>Commandes en attente</strong><small>Commandes à traiter</small></span><span class="pending-dot" id="pendingOrdersDot" aria-label="Commandes en attente"></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="subscriptions" type="button"><span class="home-icon">◷</span><span class="home-copy"><strong>Abonnements</strong><small>Suivre les activations et expirations</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▦</span><span class="home-copy"><strong>Stock</strong><small>Gérer les comptes et profils disponibles</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="customers" type="button"><span class="home-icon">♙</span><span class="home-copy"><strong>Clients</strong><small>Consulter les fiches clients</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><span class="home-copy"><strong>Paiements</strong><small>Voir les paiements confirmés</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><span class="home-copy"><strong>Offres</strong><small>Gérer les services et les tarifs</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><span class="home-copy"><strong>Paramètres</strong><small>Configurer les coordonnées</small></span><span class="home-arrow">›</span></button>
+      </div>
+    </section>
+    <div id="sectionReturn" class="section-return hidden"><button id="returnHomeBtn" class="secondary" type="button">← Retour au tableau de bord</button></div>
+    <section id="pendingSection" class="hidden">
+      <div class="topline"><div><h1>Commandes en attente</h1><p>Commandes reçues qui attendent un traitement.</p></div><button id="refreshPendingBtn" class="secondary" type="button">Actualiser</button></div>
+      <div id="pendingOrdersList"></div><div id="pendingOrdersError" class="error"></div>
+    </section>
+      <section id="ordersSection" class="hidden">
       <div class="stats">
         <div class="stat">
           <small>Commandes reçues</small>
@@ -398,7 +417,7 @@ label{font-size:13px;color:#ccc}
       </div>
       <h2>Historique financier</h2><div id="financeEntries"></div><div id="financeError" class="finance-error"></div>
     </section>
-    </div>
+
   </section>
 </main>
 
@@ -468,12 +487,14 @@ function makeStatus(value,type){
   return element;
 }
 
-function renderOrders(orders){
-  ordersList.replaceChildren();
-  document.getElementById("totalOrders").textContent=orders.length;
-  document.getElementById("pendingOrders").textContent=orders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
-  document.getElementById("totalAmount").textContent=formatMoney(orders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
-  if(!orders.length){addText(ordersList,"div","Aucune commande pour le moment.","empty");return;}
+function renderOrders(orders,target=ordersList){
+  target.replaceChildren();
+  if(target===ordersList){
+    document.getElementById("totalOrders").textContent=orders.length;
+    document.getElementById("pendingOrders").textContent=orders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
+    document.getElementById("totalAmount").textContent=formatMoney(orders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
+  }
+  if(!orders.length){addText(target,"div","Aucune commande pour le moment.","empty");return;}
   const grouped=new Map();
   orders.forEach(order=>{const key=order.whatsapp||((order.firstName||"")+" "+(order.lastName||""));if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(order);});
   grouped.forEach(customerOrders=>{
@@ -507,7 +528,7 @@ function renderOrders(orders){
       historyButton.addEventListener("click",async()=>{if(!historyBox.classList.contains("hidden")){historyBox.classList.add("hidden");historyButton.textContent="Voir l'historique";return;}historyBox.classList.remove("hidden");historyButton.textContent="Masquer l'historique";historyBox.textContent="Chargement...";try{const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");historyBox.replaceChildren();if(!(result.history||[]).length)addText(historyBox,"div","Aucune opération enregistrée.");else result.history.forEach(entry=>addText(historyBox,"div",(entry.action||"Opération")+" — "+formatDate(entry.createdAt),"history-entry"));}catch(e){historyBox.textContent=e.message||"Erreur de chargement."; }});
       body.append(historyButton,historyBox);card.append(head,body);group.appendChild(card);
     });
-    ordersList.appendChild(group);
+    target.appendChild(group);
   });
 }
 async function updateOrder(orderId,action,button,itemIndex){
@@ -558,7 +579,7 @@ async function loadOrders(){
       throw new Error(result.error||"Erreur de chargement."
                       );
     }
-    renderOrders(result.orders||[]);
+    const orders=result.orders||[];\n    renderOrders(orders);\n    const pending=orders.filter(order=>(order.paymentStatus||"pending")==="pending");\n    renderOrders(pending,document.getElementById("pendingOrdersList"));\n    document.getElementById("pendingOrdersDot").classList.toggle("visible",pending.length>0);
   }catch(e){
     error.textContent=e.message||"Erreur de chargement.";
   }
@@ -876,11 +897,14 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["home","orders","subscriptions","stock","finance","customers","payments","prices","settings"];
+  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings"];
+  document.getElementById("homeSection").classList.toggle("hidden",name!=="home");
   sections.forEach(section=>{
-    document.getElementById(section+"Section").classList.toggle("hidden",section!==name);
-    document.getElementById(section+"Tab").classList.toggle("active",section===name);
+    const element=document.getElementById(section+"Section");
+    if(element)element.classList.toggle("hidden",section!==name);
   });
+  document.getElementById("sectionReturn").classList.toggle("hidden",name==="home");
+  if(name==="pending")loadOrders();
   if(name==="subscriptions")loadSubscriptions();
   if(name==="stock")loadStock();
   if(name==="finance")loadFinance();
@@ -889,11 +913,9 @@ function showSection(name){
   if(name==="prices")loadPrices();
   if(name==="settings")loadSettings();
 }
-document.getElementById("homeTab").addEventListener("click",()=>showSection("home"));
-document.querySelectorAll("[data-section]").forEach(tile=>tile.addEventListener("click",()=>showSection(tile.dataset.section)));
-document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
-document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
-document.getElementById("stockTab").addEventListener("click",()=>showSection("stock"));
+document.querySelectorAll("#homeSection [data-section]").forEach(tile=>tile.addEventListener("click",()=>showSection(tile.dataset.section)));
+document.getElementById("returnHomeBtn").addEventListener("click",()=>showSection("home"));
+document.getElementById("refreshPendingBtn").addEventListener("click",loadOrders);
 document.getElementById("refreshStockBtn").addEventListener("click",loadStock);
 document.getElementById("stockCreateForm").addEventListener("submit",createStockAccount);
 document.getElementById("financeTab").addEventListener("click",()=>showSection("finance"));
