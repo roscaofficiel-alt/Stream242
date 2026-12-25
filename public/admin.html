@@ -142,6 +142,34 @@ label{font-size:13px;color:#ccc}
 /* STOCK DES COMPTES SOURCES ET PROFILS */
 .stock-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stock-stat,.stock-account{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);border-radius:11px;padding:16px}.stock-stat small{color:var(--muted);font-size:11px}.stock-stat strong{display:block;font-size:24px;margin-top:8px}.stock-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stock-create label,.stock-account label{display:block;color:#bbb;font-size:12px}.stock-create input,.stock-create select,.stock-account input{width:100%;padding:12px;margin:6px 0 12px;background:#080808;border:1px solid #333;border-radius:8px;color:white}.stock-create button{grid-column:1/-1}.stock-account{margin:13px 0}.stock-account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.stock-account-head h3{margin:0 0 6px}.stock-account-head p{margin:0;font-size:12px}.stock-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}.stock-profile{background:#1b1b1b;border:1px solid #303030;border-radius:9px;padding:12px}.stock-profile p{font-size:12px;margin:7px 0}.stock-profile input{padding:9px;margin:5px 0 9px}.stock-profile button{padding:9px 11px;font-size:12px;margin:4px 4px 0 0}.stock-credentials{margin-top:12px;padding:11px;background:#090909;border:1px solid #292929;border-radius:8px;font-size:12px;overflow-wrap:anywhere}.stock-error{color:#ff7777;font-size:12px;margin:10px 0}.feedback-success{color:#36c982!important}.feedback-error{color:#ff7777!important}.feedback-warning{color:#ffbd55!important}@media(max-width:650px){.stock-stats,.stock-create{grid-template-columns:1fr}}
 
+
+/* NAVIGATION ADMINISTRATION PAR RUBRIQUES */
+#dashboard{width:94%;max-width:1500px;margin:24px auto;display:grid;grid-template-columns:235px minmax(0,1fr);gap:26px;align-items:start}
+.admin-sidebar{position:sticky;top:18px;min-height:calc(100vh - 36px);background:#101010;border:1px solid #292929;border-radius:14px;padding:18px 12px;display:flex;flex-direction:column}
+.sidebar-heading,.eyebrow{font-size:10px;letter-spacing:1.8px;color:#777;font-weight:bold;margin:4px 10px 15px}
+.nav-sections{display:flex;flex-direction:column;gap:6px;margin:0}
+.nav-sections button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:13px 12px;background:transparent;border:1px solid transparent;color:#aaa;font-size:13px}
+.nav-sections button span{width:20px;text-align:center;font-size:17px;color:#888}
+.nav-sections button.active{background:#241012;border-color:#542027;color:#fff}
+.nav-sections button.active span{color:#ff3943}
+.sidebar-footer{margin-top:auto;padding:18px 10px 4px;border-top:1px solid #292929;color:#777;font-size:11px;letter-spacing:1.4px}
+.sidebar-footer span{float:right;color:#e50914;font-weight:bold}
+.admin-content{min-width:0;width:100%;padding:5px 0 35px}
+.admin-content>section{width:100%}
+.home-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin:8px 0 26px}
+.home-heading .eyebrow{margin:0 0 9px;color:#e50914}
+.home-heading h1{font-size:27px;margin:0}
+.home-heading p{margin:8px 0 0}
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.home-tile{min-height:150px;background:linear-gradient(145deg,#171717,#101010);border:1px solid #303030;border-radius:13px;padding:19px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.home-tile:hover{border-color:#8d2028;background:linear-gradient(145deg,#201416,#111)}
+.home-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:9px;background:#2a1013;color:#ff424b;font-size:19px;margin-bottom:3px}
+.home-tile strong{font-size:16px;color:#fff}
+.home-tile small{font-size:12px;color:#999;font-weight:normal}
+.home-tile b{font-size:11px;color:#ed4a52;margin-top:5px}
+@media(max-width:850px){#dashboard{grid-template-columns:190px minmax(0,1fr);gap:16px}.admin-sidebar{padding:14px 8px}.nav-sections button{font-size:12px;padding:12px 8px;gap:8px}}
+@media(max-width:650px){#dashboard{width:96%;margin:14px auto;grid-template-columns:145px minmax(0,1fr);gap:9px}.admin-sidebar{top:8px;min-height:calc(100vh - 16px);padding:12px 6px}.sidebar-heading{font-size:8px;margin:4px 5px 12px;letter-spacing:1px}.nav-sections{gap:5px}.nav-sections button{font-size:11px;padding:11px 6px;gap:5px;white-space:normal}.nav-sections button span{width:16px;font-size:15px}.sidebar-footer{font-size:8px;padding:12px 5px}.home-heading{align-items:flex-start;flex-direction:column}.home-heading h1{font-size:22px}.home-grid{grid-template-columns:1fr;gap:9px}.home-tile{min-height:125px;padding:14px}.admin-content{padding-top:3px}}
+@media(max-width:380px){#dashboard{grid-template-columns:128px minmax(0,1fr)}.nav-sections button{font-size:10px}.home-tile small{font-size:11px}}
 </style>
 </head>
 <body>
@@ -176,18 +204,37 @@ label{font-size:13px;color:#ccc}
       <button id="refreshBtn" class="secondary">Actualiser</button>
     </div>
 
-    <nav class="nav-sections">
-      <button id="ordersTab" class="active" type="button">Commandes</button>
-      <button id="subscriptionsTab" type="button">Abonnements</button>
-      <button id="stockTab" type="button">Stock</button>
-      <button id="financeTab" type="button">Finances</button>
-      <button id="customersTab" type="button">Clients</button>
-      <button id="paymentsTab" type="button">Paiements</button>
-      <button id="pricesTab" type="button">Offres</button>
-      <button id="settingsTab" type="button">Paramètres</button>
-    </nav>
+    <aside class="admin-sidebar">
+      <div class="sidebar-heading">MENU PRINCIPAL</div>
+      <nav class="nav-sections">
+        <button id="homeTab" class="active" type="button"><span>⌂</span> Tableau de bord</button>
+        <button id="ordersTab" type="button"><span>▤</span> Commandes</button>
+        <button id="subscriptionsTab" type="button"><span>◷</span> Abonnements</button>
+        <button id="stockTab" type="button"><span>▣</span> Stock</button>
+        <button id="financeTab" type="button"><span>▥</span> Finances</button>
+        <button id="customersTab" type="button"><span>♙</span> Clients</button>
+        <button id="paymentsTab" type="button"><span>◆</span> Paiements</button>
+        <button id="pricesTab" type="button"><span>◇</span> Offres</button>
+        <button id="settingsTab" type="button"><span>⚙</span> Paramètres</button>
+      </nav>
+      <div class="sidebar-footer">STREAM242 <span>ADMIN</span></div>
+    </aside>
+    <div class="admin-content">
+      <section id="homeSection">
+        <div class="home-heading"><div><div class="eyebrow">ESPACE DE GESTION</div><h1>Tableau de bord</h1><p>Choisis une rubrique pour gérer ton activité.</p></div><button id="refreshBtn" class="secondary" type="button">Actualiser</button></div>
+        <div class="home-grid">
+          <button class="home-tile" data-section="orders" type="button"><span class="home-icon">▤</span><strong>Commandes</strong><small>Consulter et traiter les commandes</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="subscriptions" type="button"><span class="home-icon">◷</span><strong>Abonnements</strong><small>Suivre les activations et expirations</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▣</span><strong>Stock</strong><small>Gérer les comptes et profils</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="finance" type="button"><span class="home-icon">▥</span><strong>Finances</strong><small>Suivre recettes, achats et dépenses</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="customers" type="button"><span class="home-icon">♙</span><strong>Clients</strong><small>Consulter les fiches clients</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><strong>Paiements</strong><small>Voir les paiements confirmés</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><strong>Offres</strong><small>Gérer les services et les tarifs</small><b>Ouvrir la rubrique →</b></button>
+          <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><strong>Paramètres</strong><small>Configurer les coordonnées</small><b>Ouvrir la rubrique →</b></button>
+        </div>
+      </section>nav>
 
-    <section id="ordersSection">
+      <section id="ordersSection">
       <div class="stats">
         <div class="stat">
           <small>Commandes reçues</small>
@@ -351,6 +398,7 @@ label{font-size:13px;color:#ccc}
       </div>
       <h2>Historique financier</h2><div id="financeEntries"></div><div id="financeError" class="finance-error"></div>
     </section>
+    </div>
   </section>
 </main>
 
@@ -828,7 +876,7 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["orders","subscriptions","stock","finance","customers","payments","prices","settings"];
+  const sections=["home","orders","subscriptions","stock","finance","customers","payments","prices","settings"];
   sections.forEach(section=>{
     document.getElementById(section+"Section").classList.toggle("hidden",section!==name);
     document.getElementById(section+"Tab").classList.toggle("active",section===name);
@@ -841,6 +889,8 @@ function showSection(name){
   if(name==="prices")loadPrices();
   if(name==="settings")loadSettings();
 }
+document.getElementById("homeTab").addEventListener("click",()=>showSection("home"));
+document.querySelectorAll("[data-section]").forEach(tile=>tile.addEventListener("click",()=>showSection(tile.dataset.section)));
 document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
 document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
 document.getElementById("stockTab").addEventListener("click",()=>showSection("stock"));
@@ -894,6 +944,7 @@ document.getElementById("loginForm").addEventListener("submit",async event=>{
     }
     document.getElementById("password").value="";
     showDashboard();
+    showSection("home");
     await loadOrders();
   }catch(e){
     error.textContent=e.message||"Connexion impossible.";
@@ -913,6 +964,7 @@ logoutBtn.addEventListener("click",async()=>{
     const result=await response.json();
     if(result.authenticated){
       showDashboard();
+      showSection("home");
       await loadOrders();
       return;
     }
