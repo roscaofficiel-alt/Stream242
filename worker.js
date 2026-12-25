@@ -765,14 +765,33 @@ export default {
           const activationDate=currentSqlDate(); let subscription;
           try { subscription=makeSubscription(order,item,activationDate,crypto.randomUUID()); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
+          const stockProfileId=String(body.stockProfileId||"").trim();
+          let reservedProfile=null;
+          if(stockProfileId){
+            await ensureStockTables(env);
+            const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
+            if(!profile||profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
+            const rentalStart=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+            const rentalEnd=subscription.expirationDate.slice(0,10);
+            const reserved=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind((order.first_name+" "+order.last_name).trim(),order.whatsapp,rentalStart,rentalEnd,stockProfileId).run();
+            if(!reserved.meta?.changes)return json({error:"Ce profil vient d'être attribué ou n'est plus disponible. Actualise le stock."},409);
+            reservedProfile={id:stockProfileId,label:profile.profile_label};
+            item.stockProfileId=stockProfileId;
+            item.stockProfileLabel=profile.profile_label;
+          }
           item.activationStatus="activated"; item.activatedAt=activationDate;
           const allActivated=items.every(entry=>entry.activationStatus==="activated");
-          await env.DB.batch([
-            env.DB.prepare("UPDATE orders SET items_json=?,activation_status=?,status=? WHERE id=? AND payment_status='confirmed'").bind(JSON.stringify(items),allActivated?"activated":"pending",allActivated?"active":"paid",orderId),
-            subscriptionInsert(env,subscription),
-            env.DB.prepare("INSERT INTO order_history (order_id,action) VALUES (?,?)").bind(orderId,"Abonnement activé : "+String(item.name||item.id||"Service")+" — "+String(item.duration||""))
-          ]);
-          return json({success:true,message:"Abonnement activé.",allActivated,subscriptionsCreated:1});
+          try{
+            await env.DB.batch([
+              env.DB.prepare("UPDATE orders SET items_json=?,activation_status=?,status=? WHERE id=? AND payment_status='confirmed'").bind(JSON.stringify(items),allActivated?"activated":"pending",allActivated?"active":"paid",orderId),
+              subscriptionInsert(env,subscription),
+              env.DB.prepare("INSERT INTO order_history (order_id,action) VALUES (?,?)").bind(orderId,"Abonnement activé : "+String(item.name||item.id||"Service")+" — "+String(item.duration||"")+(reservedProfile?" · Profil "+reservedProfile.label:""))
+            ]);
+          }catch(error){
+            if(reservedProfile)await env.DB.prepare("UPDATE stock_profiles SET status='available',customer_name='',customer_whatsapp='',rental_start=NULL,rental_end=NULL,assigned_at=NULL WHERE id=? AND status='rented' AND customer_whatsapp=?").bind(reservedProfile.id,order.whatsapp).run();
+            throw error;
+          }
+          return json({success:true,message:reservedProfile?"Abonnement activé et profil attribué.":"Abonnement activé.",allActivated,subscriptionsCreated:1,stockAssigned:Boolean(reservedProfile)});
         }
         if (action === "activate") {
           if (order.payment_status !== "confirmed") return json({error:"Le paiement doit être confirmé avant l'activation."},409);
