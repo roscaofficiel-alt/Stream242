@@ -204,6 +204,9 @@ label{font-size:13px;color:#ccc}
  #dashboard .home-copy strong{font-size:13px}
  #dashboard .home-copy small{font-size:10px}
 }
+
+/* STOCK : VUE COMPTES PUIS FICHE DETAILLEE */
+.stock-account-choice{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;margin:9px 0;padding:16px;background:#151515;border:1px solid #303030;border-radius:11px}.stock-account-choice:hover{border-color:#8d2028}.stock-account-choice small{display:block;color:#aaa;margin-top:5px;font-weight:normal}.stock-account-choice .stock-counts{color:#ff6269;font-size:12px;text-align:right}.stock-detail-back{margin:0 0 14px;background:#242424}.stock-detail-title{margin:8px 0 4px}.stock-credential-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #292929}.stock-credential-row span{color:#aaa;font-size:12px}.stock-profile-detail{cursor:pointer}.stock-profile-detail:hover{border-color:#8d2028}.stock-profile-detail .profile-open{display:block;color:#aaa;font-size:11px;margin-top:7px}.order-stock-select{display:block;width:100%;max-width:290px;margin:9px 0;padding:10px;background:#080808;color:#fff;border:1px solid #444;border-radius:8px}.stock-assignment-note{font-size:11px;color:#aaa;margin:5px 0}.stock-profile-modal{padding:12px;background:#090909;border:1px solid #303030;border-radius:9px;margin-top:10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -336,7 +339,7 @@ label{font-size:13px;color:#ccc}
         <label>Notes (facultatif)<input name="notes" maxlength="300" placeholder="Informations utiles"></label>
         <button type="submit">Enregistrer le compte et ses profils</button></form>
         <div id="stockError" class="stock-error"></div><p class="reminder-note">Le compte source reste ta propriété. Chaque profil est une place louable séparément ; terminer une location ne supprime jamais le compte.</p></div>
-      <div class="section-title"><h2>Comptes et profils</h2></div><div id="stockList"></div>
+      <div class="section-title"><h2>Comptes propriétaires</h2></div><div id="stockList"></div><div id="stockAccountDetail" class="hidden"></div>
     </section>
     <section id="customersSection" class="hidden">
       <div class="topline"><div><h1>Clients</h1><p>Fiches clients et activité</p></div><button id="refreshCustomersBtn" class="secondary">Actualiser</button></div>
@@ -868,29 +871,58 @@ async function createOffer(){
 
 const stockServices={netflix:"Netflix",disney:"Disney+",youtube:"YouTube Premium",spotify:"Spotify",apple:"Apple Music",canva:"Canva Pro",prime:"Prime Video"};
 function stockDate(value){return value?new Date(value+"T00:00:00").toLocaleDateString("fr-FR",{timeZone:"Africa/Brazzaville"}):"—";}
+let stockAccountsCache=[];
+let openedStockAccountId=null;
 function renderStock(data){
-  document.getElementById("stockAccountsCount").textContent=(data.accounts||[]).length;
+  stockAccountsCache=data.accounts||[];
+  document.getElementById("stockAccountsCount").textContent=stockAccountsCache.length;
   document.getElementById("stockAvailableCount").textContent=data.stats?.available||0;
   document.getElementById("stockRentedCount").textContent=data.stats?.rented||0;
-  const list=document.getElementById("stockList");list.replaceChildren();
-  if(!(data.accounts||[]).length){addText(list,"div","Aucun compte source enregistré pour le moment.","empty");return;}
-  data.accounts.forEach(account=>{
-    const card=document.createElement("article");card.className="stock-account";
-    const head=document.createElement("div");head.className="stock-account-head";const identity=document.createElement("div");
-    addText(identity,"h3",(stockServices[account.serviceId]||account.serviceId)+" — "+account.accountLabel);addText(identity,"p",account.profiles.length+" profil(s) · Ajouté le "+formatDate(account.createdAt));
-    const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Supprimer le compte";del.disabled=account.profiles.some(p=>p.status==="rented");del.addEventListener("click",()=>deleteStockAccount(account.id));head.append(identity,del);card.append(head);
-    const credentials=document.createElement("div");credentials.className="stock-credentials";addText(credentials,"div","Identifiant : "+account.login);addText(credentials,"div","Mot de passe : "+account.password);if(account.notes)addText(credentials,"div","Notes : "+account.notes);card.append(credentials);
-    const profiles=document.createElement("div");profiles.className="stock-profiles";
-    account.profiles.forEach(profile=>{
-      const box=document.createElement("div");box.className="stock-profile";addText(box,"strong",profile.profileLabel);
-      const badge=document.createElement("span");badge.className="status "+(profile.status==="rented"?"status-wait":"status-good");badge.textContent=profile.status==="rented"?"Loué":"Disponible";box.append(badge);
-      if(profile.status==="rented"){addText(box,"p","Client : "+profile.customerName);addText(box,"p","WhatsApp : "+profile.customerWhatsapp);addText(box,"p","Du "+stockDate(profile.rentalStart)+" au "+stockDate(profile.rentalEnd));const release=document.createElement("button");release.type="button";release.className="secondary";release.textContent="Terminer la location";release.addEventListener("click",()=>releaseStockProfile(profile.id));box.append(release);}
-      else{
-        const form=document.createElement("form");
-        [["Nom du client","customerName","text"],["WhatsApp","customerWhatsapp","tel"],["Début","rentalStart","date"],["Fin","rentalEnd","date"]].forEach(([label,name,type])=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.required=true;if(type==="date")input.value=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});wrap.append(input);form.append(wrap);});
-        const rent=document.createElement("button");rent.type="submit";rent.textContent="Louer ce profil";form.append(rent);form.addEventListener("submit",event=>{event.preventDefault();rentStockProfile(profile.id,Object.fromEntries(new FormData(form).entries()));});box.append(form);
-      }profiles.append(box);
-    });card.append(profiles);list.append(card);
+  const list=document.getElementById("stockList"),detail=document.getElementById("stockAccountDetail");
+  list.replaceChildren();detail.replaceChildren();
+  if(!stockAccountsCache.length){addText(list,"div","Aucun compte source enregistré pour le moment.","empty");openedStockAccountId=null;detail.classList.add("hidden");return;}
+  if(openedStockAccountId){
+    const account=stockAccountsCache.find(a=>a.id===openedStockAccountId);
+    if(account){
+      list.classList.add("hidden");detail.classList.remove("hidden");
+      const back=document.createElement("button");back.type="button";back.className="secondary stock-detail-back";back.textContent="← Retour aux comptes";back.addEventListener("click",()=>{openedStockAccountId=null;renderStock(data);});detail.append(back);
+      const head=document.createElement("div");head.className="topline";const identity=document.createElement("div");
+      addText(identity,"h1", (stockServices[account.serviceId]||account.serviceId)+" — "+account.accountLabel,"stock-detail-title");
+      addText(identity,"p",account.profiles.length+" profils · "+account.profiles.filter(p=>p.status==="available").length+" disponibles · "+account.profiles.filter(p=>p.status==="rented").length+" loués");
+      const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Supprimer le compte";del.disabled=account.profiles.some(p=>p.status==="rented");del.addEventListener("click",()=>deleteStockAccount(account.id));head.append(identity,del);detail.append(head);
+      const credentials=document.createElement("div");credentials.className="finance-panel";
+      addText(credentials,"h2","Informations du compte");
+      [["Identifiant / e-mail",account.login],["Mot de passe",account.password],["Notes",account.notes||"Aucune note"]].forEach(([label,value])=>{const row=document.createElement("div");row.className="stock-credential-row";addText(row,"span",label);const strong=document.createElement("strong");strong.textContent=value;row.append(strong);credentials.append(row);});
+      detail.append(credentials);
+      addText(detail,"h2","Profils du compte");
+      const profiles=document.createElement("div");profiles.className="stock-profiles";
+      account.profiles.forEach(profile=>{
+        const box=document.createElement("article");box.className="stock-profile stock-profile-detail";
+        addText(box,"strong",profile.profileLabel);
+        const badge=document.createElement("span");badge.className="status "+(profile.status==="rented"?"status-wait":"status-good");badge.textContent=profile.status==="rented"?"Loué":"Disponible";box.append(badge);
+        if(profile.status==="rented"){
+          addText(box,"p","Client : "+profile.customerName);addText(box,"p","WhatsApp : "+profile.customerWhatsapp);
+          addText(box,"p","Début : "+stockDate(profile.rentalStart));addText(box,"p","Fin : "+stockDate(profile.rentalEnd));
+          const release=document.createElement("button");release.type="button";release.className="secondary";release.textContent="Terminer la location";release.addEventListener("click",()=>releaseStockProfile(profile.id));box.append(release);
+        }else{
+          addText(box,"span","Ce profil peut être attribué à une commande.","profile-open");
+          const form=document.createElement("form");
+          [["Nom du client","customerName","text"],["WhatsApp","customerWhatsapp","tel"],["Début","rentalStart","date"],["Fin","rentalEnd","date"]].forEach(([label,name,type])=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.required=true;if(type==="date")input.value=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});wrap.append(input);form.append(wrap);});
+          const rent=document.createElement("button");rent.type="submit";rent.textContent="Louer ce profil";form.append(rent);form.addEventListener("submit",event=>{event.preventDefault();rentStockProfile(profile.id,Object.fromEntries(new FormData(form).entries()));});box.append(form);
+        }
+        profiles.append(box);
+      });
+      detail.append(profiles);return;
+    }
+    openedStockAccountId=null;
+  }
+  detail.classList.add("hidden");list.classList.remove("hidden");
+  stockAccountsCache.forEach(account=>{
+    const available=account.profiles.filter(p=>p.status==="available").length,rented=account.profiles.filter(p=>p.status==="rented").length;
+    const button=document.createElement("button");button.type="button";button.className="stock-account-choice";
+    const left=document.createElement("span");addText(left,"strong",(stockServices[account.serviceId]||account.serviceId)+" — "+account.accountLabel);addText(left,"small",account.profiles.length+" profils · Ajouté le "+formatDate(account.createdAt));
+    const right=document.createElement("span");right.className="stock-counts";right.textContent=available+" disponibles · "+rented+" loués";button.append(left,right);
+    button.addEventListener("click",()=>{openedStockAccountId=account.id;renderStock(data);});list.append(button);
   });
 }
 async function loadStock(){const error=document.getElementById("stockError");error.textContent="";try{const response=await fetch("/api/admin/stock");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement du stock impossible.");renderStock(data);}catch(e){error.textContent=e.message||"Erreur de chargement du stock.";}}
