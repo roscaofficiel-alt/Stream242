@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#080808">
 <title>STREAM242 — Administration</title>
 <style>
+.customer-order-group{background:#121212;border:1px solid #303030;border-radius:12px;padding:13px;margin:0 0 13px}.customer-order-group>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:5px}.customer-order-group>summary::-webkit-details-marker{display:none}.customer-order-group>summary strong{font-size:15px}.customer-order-group>summary span{color:#aaa;font-size:12px}.customer-order-item{margin:12px 0 0}.item-line-detail{align-items:center;gap:10px}.item-line-detail small{display:block;color:#aaa;margin-top:5px}.item-line-detail button{padding:8px 12px;white-space:nowrap}.customer-order-group>.customer-phone{color:#aaa;font-size:12px;margin:10px 5px}.customer-order-group[open]>summary{padding-bottom:10px;border-bottom:1px solid #292929}
 :root{
   --bg:#080808;--panel:#121212;--panel2:#191919;
   --red:#e50914;--white:#fff;--muted:#999;
@@ -178,6 +179,7 @@ label{font-size:13px;color:#ccc}
       <button id="customersTab" type="button">Clients</button>
       <button id="paymentsTab" type="button">Paiements</button>
       <button id="pricesTab" type="button">Tarifs</button>
+      <button id="settingsTab" type="button">Paramètres</button>
     </nav>
 
     <section id="ordersSection">
@@ -275,7 +277,11 @@ label{font-size:13px;color:#ccc}
       <div class="finance-panel"><div id="pricesGrid" class="prices-grid"></div><div id="pricesError" class="finance-error"></div><button id="savePricesBtn" type="button">Enregistrer les tarifs</button><p class="reminder-note">Un tarif à 0 FCFA reste désactivé dans la boutique. Les nouveaux prix s’appliquent aux nouvelles commandes uniquement.</p></div>
     </section>
 
-    <section id="financeSection" class="hidden>
+    <section id="settingsSection" class="hidden">
+      <div class="topline"><div><h1>Paramètres</h1><p>Coordonnées utilisées pour les commandes clients.</p></div><button id="refreshSettingsBtn" class="secondary" type="button">Actualiser</button></div>
+      <div class="finance-panel"><h2>WhatsApp Business STREAM242</h2><label for="whatsappBusinessInput">Numéro WhatsApp Business (avec indicatif)</label><input id="whatsappBusinessInput" type="tel" placeholder="+242 06 722 43 45"><div id="settingsError" class="finance-error"></div><button id="saveSettingsBtn" type="button">Enregistrer le numéro</button><p class="reminder-note">Tu pourras modifier ce numéro ici sans toucher au code.</p></div>
+    </section>
+    <section id="financeSection" class="hidden">
       <div class="topline"><div><h1>Finances</h1><p>Suivi des recettes, achats fournisseurs et dépenses</p></div><button id="refreshFinanceBtn" class="secondary">Actualiser</button></div>
       <div class="finance-stats">
         <div class="finance-stat"><small>RECETTES CONFIRMÉES</small><strong id="financeRevenue">0 FCFA</strong></div>
@@ -373,153 +379,47 @@ function makeStatus(value,type){
 
 function renderOrders(orders){
   ordersList.replaceChildren();
-
   document.getElementById("totalOrders").textContent=orders.length;
-  document.getElementById("pendingOrders").textContent=
-    orders.filter(order=>(order.paymentStatus||"pending")==="pending").length;
-
-  const total=orders.reduce((sum,order)=>
-    sum+(Number(order.total??order.totalXaf)||0),0);
-
-  document.getElementById("totalAmount").textContent=formatMoney(total);
-
-  if(!orders.length){
-    addText(ordersList,"div","Aucune commande pour le moment.","empty");
-    return;
-  }
-
-  orders.forEach(order=>{
-    const card=document.createElement("article");
-    card.className="order";
-
-    const head=document.createElement("div");
-    head.className="orderhead";
-
-    const identity=document.createElement("div");
-    addText(identity,"h3",
-      `${order.firstName||""} ${order.lastName||""}`.trim()||"Client");
-    addText(identity,"div","WhatsApp : "+(order.whatsapp||"Non renseigné"));
-
-    const totalBox=document.createElement("div");
-    totalBox.style.textAlign="right";
-    addText(totalBox,"div","MONTANT TOTAL","total-label");
-    addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
-
-    head.append(identity,totalBox);
-    card.appendChild(head);
-
-    const body=document.createElement("div");
-    body.className="orderbody";
-
-    addText(body,"div","COMMANDE : "+(order.id||"—"),"order-id");
-    addText(body,"p","Date : "+formatDate(order.createdAt));
-
-    const customerTitle=addText(body,"div","INFORMATIONS CLIENT","customer-title");
-    customerTitle.style.marginTop="18px";
-    addText(body,"div",
-      `${order.firstName||""} ${order.lastName||""}`.trim()||"Client",
-      "customer-name");
-    addText(body,"div","WhatsApp : "+(order.whatsapp||"Non renseigné"),"customer-phone");
-
-    const items=document.createElement("div");
-    items.className="items";
-    addText(items,"div","ABONNEMENTS COMMANDÉS","items-title");
-
-    (Array.isArray(order.items)?order.items:[]).forEach(item=>{
-      const line=document.createElement("div");
-      line.className="item-line";
-      addText(line,"strong",item.name||item.id||"Service");
-      addText(line,"span",item.duration||"");
-      items.appendChild(line);
+  document.getElementById("pendingOrders").textContent=orders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
+  document.getElementById("totalAmount").textContent=formatMoney(orders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
+  if(!orders.length){addText(ordersList,"div","Aucune commande pour le moment.","empty");return;}
+  const grouped=new Map();
+  orders.forEach(order=>{const key=order.whatsapp||((order.firstName||"")+" "+(order.lastName||""));if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(order);});
+  grouped.forEach(customerOrders=>{
+    const first=customerOrders[0],group=document.createElement("details");group.className="customer-order-group";
+    const summary=document.createElement("summary"),title=document.createElement("strong"),meta=document.createElement("span");
+    title.textContent=((first.firstName||"")+" "+(first.lastName||"")).trim()||"Client";
+    meta.textContent=customerOrders.length+" commande(s) · "+customerOrders.reduce((n,o)=>n+(o.items||[]).length,0)+" abonnement(s)";
+    summary.append(title,meta);group.appendChild(summary);
+    const contact=document.createElement("p");contact.className="customer-phone";contact.textContent="WhatsApp : "+(first.whatsapp||"Non renseigné");group.appendChild(contact);
+    customerOrders.forEach(order=>{
+      const card=document.createElement("article");card.className="order customer-order-item";
+      const head=document.createElement("div");head.className="orderhead";
+      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));
+      const totalBox=document.createElement("div");totalBox.style.textAlign="right";addText(totalBox,"div","MONTANT TOTAL","total-label");addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
+      head.append(identity,totalBox);card.appendChild(head);
+      const body=document.createElement("div");body.className="orderbody";addText(body,"div","ABONNEMENTS COMMANDÉS","items-title");
+      (Array.isArray(order.items)?order.items:[]).forEach((item,index)=>{
+        const line=document.createElement("div");line.className="item-line item-line-detail";
+        const detail=document.createElement("div");addText(detail,"strong",(item.name||item.id||"Service")+" — "+(item.duration||""));addText(detail,"small",formatMoney(item.price||0)+" · "+(item.activationStatus==="activated"?"Activé":"En attente d'activation"));
+        const activate=document.createElement("button");activate.type="button";activate.className="activate-btn";activate.textContent=item.activationStatus==="activated"?"Activé":"Activer";activate.disabled=order.paymentStatus!=="confirmed"||item.activationStatus==="activated";activate.addEventListener("click",()=>updateOrder(order.id,"activate_item",activate,index));
+        line.append(detail,activate);body.appendChild(line);
+      });
+      const tracking=document.createElement("div");tracking.className="tracking";
+      const payBox=document.createElement("div");payBox.className="track-box "+(order.paymentStatus==="confirmed"?"paid":"waiting");addText(payBox,"small","PAIEMENT");addText(payBox,"strong",paymentLabel(order.paymentStatus||"pending"));
+      const done=(order.items||[]).filter(x=>x.activationStatus==="activated").length;
+      const actBox=document.createElement("div");actBox.className="track-box "+(done===(order.items||[]).length&&done>0?"paid":"waiting");addText(actBox,"small","ABONNEMENTS ACTIVÉS");addText(actBox,"strong",done+" / "+(order.items||[]).length);
+      tracking.append(payBox,actBox);body.appendChild(tracking);
+      const actions=document.createElement("div");actions.className="actions";const pay=document.createElement("button");pay.textContent=order.paymentStatus==="confirmed"?"Paiement confirmé":"Confirmer le paiement";pay.disabled=order.paymentStatus==="confirmed";pay.addEventListener("click",()=>updateOrder(order.id,"confirm_payment",pay));actions.appendChild(pay);body.appendChild(actions);
+      if(order.paymentStatus!=="confirmed")addText(body,"div","Confirme le paiement après avoir vérifié la réception des fonds. L'activation individuelle sera ensuite disponible.","help-text");
+      const historyButton=document.createElement("button");historyButton.className="history-btn";historyButton.textContent="Voir l'historique";const historyBox=document.createElement("div");historyBox.className="history hidden";
+      historyButton.addEventListener("click",async()=>{if(!historyBox.classList.contains("hidden")){historyBox.classList.add("hidden");historyButton.textContent="Voir l'historique";return;}historyBox.classList.remove("hidden");historyButton.textContent="Masquer l'historique";historyBox.textContent="Chargement...";try{const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");historyBox.replaceChildren();if(!(result.history||[]).length)addText(historyBox,"div","Aucune opération enregistrée.");else result.history.forEach(entry=>addText(historyBox,"div",(entry.action||"Opération")+" — "+formatDate(entry.createdAt),"history-entry"));}catch(e){historyBox.textContent=e.message||"Erreur de chargement."; }});
+      body.append(historyButton,historyBox);card.append(head,body);group.appendChild(card);
     });
-
-    body.appendChild(items);
-
-    const tracking=document.createElement("div");
-    tracking.className="tracking";
-    addText(tracking,"div","SUIVI DU PAIEMENT","tracking-title");
-    addText(tracking,"div","SUIVI DE L'ACTIVATION","tracking-title");
-
-    const payment=order.paymentStatus||"pending";
-    const activation=order.activationStatus||"pending";
-
-    const paymentBox=document.createElement("div");
-    paymentBox.className="track-box "+(payment==="confirmed"?"paid":"waiting");
-    addText(paymentBox,"small","PAIEMENT");
-    addText(paymentBox,"strong",paymentLabel(payment));
-
-    const activationBox=document.createElement("div");
-    activationBox.className="track-box "+(activation==="activated"?"paid":"waiting");
-    addText(activationBox,"small","ABONNEMENT");
-    addText(activationBox,"strong",activationLabel(activation));
-
-    tracking.append(paymentBox,activationBox);
-    body.appendChild(tracking);
-
-    const actions=document.createElement("div");
-    actions.className="actions";
-
-    const payButton=document.createElement("button");
-    payButton.textContent=payment==="confirmed"?"Paiement confirmé":"Confirmer le paiement";
-    payButton.disabled=payment==="confirmed";
-    payButton.addEventListener("click",()=>updateOrder(order.id,"confirm_payment",payButton));
-
-    const activateButton=document.createElement("button");
-    activateButton.className="activate-btn";
-    activateButton.textContent=activation==="activated"?"Abonnement activé":"Activer l'abonnement";
-    activateButton.disabled=payment!=="confirmed"||activation==="activated";
-    activateButton.addEventListener("click",()=>updateOrder(order.id,"activate",activateButton));
-
-    actions.append(payButton,activateButton);
-    body.appendChild(actions);
-
-    if(payment!=="confirmed"&&activation!=="activated"){
-      addText(body,"div",
-        "L'activation sera disponible uniquement après confirmation du paiement.",
-        "help-text");
-    }
-
-    const historyButton=document.createElement("button");
-    historyButton.className="history-btn";
-    historyButton.textContent="Voir l'historique";
-    const historyBox=document.createElement("div");
-    historyBox.className="history hidden";
-    historyButton.addEventListener("click",async()=>{
-      if(!historyBox.classList.contains("hidden")){
-        historyBox.classList.add("hidden");
-        historyButton.textContent="Voir l'historique";
-        return;
-      }
-      historyBox.classList.remove("hidden");
-      historyButton.textContent="Masquer l'historique";
-      historyBox.textContent="Chargement de l'historique...";
-      try{
-        const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));
-        const result=await response.json();
-        if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");
-        historyBox.replaceChildren();
-        const entries=result.history||[];
-        if(!entries.length){
-          addText(historyBox,"div","Aucune opération enregistrée.");
-        }else{
-          entries.forEach(entry=>{
-            addText(historyBox,"div",
-              (entry.action||"Opération")+" — "+formatDate(entry.createdAt),
-              "history-entry");
-          });
-        }
-      }catch(error){
-        historyBox.textContent=error.message||"Erreur de chargement.";
-      }
-    });
-
-    body.append(historyButton,historyBox);
-    card.append(head,body);
-    ordersList.appendChild(card);
+    ordersList.appendChild(group);
   });
 }
-
-async function updateOrder(orderId,action,button){
+async function updateOrder(orderId,action,button,itemIndex){
   const message=action==="confirm_payment"
     ?"Confirmer que le paiement de cette commande a bien été reçu ?"
     :"Confirmer que l'abonnement a bien été activé ?";
@@ -534,7 +434,7 @@ async function updateOrder(orderId,action,button){
     const response=await fetch("/api/admin/orders/update",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({orderId,action})
+      body:JSON.stringify({orderId,action,...(Number.isInteger(itemIndex)?{itemIndex}:{})})
     });
 
     const result=await response.json();
@@ -543,7 +443,7 @@ async function updateOrder(orderId,action,button){
     }
 
     await loadOrders();
-    if(action==="activate")await loadSubscriptions();
+    if(action==="activate"||action==="activate_item")await loadSubscriptions();
   }catch(error){
     alert(error.message||"Une erreur est survenue.");
     button.disabled=false;
@@ -605,62 +505,25 @@ function reminderLink(sub,days){
 
 function renderSubscriptions(){
   subscriptionsList.replaceChildren();
-  const list=allSubscriptions.filter(s=>
-    currentSubscriptionFilter==="all"||s.status===currentSubscriptionFilter);
-
-  if(!list.length){
-    addText(subscriptionsList,"div","Aucun abonnement dans cette liste.","empty");
-    return;
-  }
-
+  const filtered=allSubscriptions.filter(s=>currentSubscriptionFilter==="all"||s.status===currentSubscriptionFilter);
+  if(!filtered.length){addText(subscriptionsList,"div","Aucun abonnement dans cette liste.","empty");return;}
+  const groups=new Map();filtered.forEach(s=>{const key=s.whatsapp||((s.firstName||"")+" "+(s.lastName||""));if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);});
   const labels={active:"Actif",expiring:"Bientôt expiré",expired:"Expiré"};
-
-  list.forEach(sub=>{
-    const card=document.createElement("article");
-    card.className="subscription-card";
-
-    const head=document.createElement("div");
-    head.className="subscription-head";
-    const identity=document.createElement("div");
-    addText(identity,"h3",sub.serviceName+" — "+sub.duration);
-    addText(identity,"p",sub.firstName+" "+sub.lastName+" · "+sub.whatsapp);
-    head.appendChild(identity);
-    addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
-
-    const body=document.createElement("div");
-    body.className="subscription-body";
-    const grid=document.createElement("div");
-    grid.className="subscription-grid";
-    const days=daysLeft(sub.expirationDate);
-
-    [["ACTIVATION",formatDate(sub.activationDate)],
-     ["EXPIRATION",formatDate(sub.expirationDate)]].forEach(([title,value])=>{
-      const box=document.createElement("div");
-      box.className="subscription-info";
-      addText(box,"small",title);
-      addText(box,"strong",value);
-      grid.appendChild(box);
+  groups.forEach(items=>{
+    const first=items[0],group=document.createElement("details");group.className="customer-order-group";
+    const summary=document.createElement("summary"),name=document.createElement("strong"),meta=document.createElement("span");name.textContent=((first.firstName||"")+" "+(first.lastName||"")).trim()||"Client";meta.textContent=items.length+" abonnement(s)";summary.append(name,meta);group.appendChild(summary);
+    const phone=document.createElement("p");phone.className="customer-phone";phone.textContent="WhatsApp : "+(first.whatsapp||"Non renseigné");group.appendChild(phone);
+    items.forEach(sub=>{
+      const card=document.createElement("article");card.className="subscription-card customer-order-item";
+      const head=document.createElement("div");head.className="subscription-head";const identity=document.createElement("div");addText(identity,"h3",sub.serviceName+" — "+sub.duration);addText(identity,"p","Commande : "+String(sub.orderId||"").slice(0,8));head.appendChild(identity);addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
+      const body=document.createElement("div");body.className="subscription-body";const grid=document.createElement("div");grid.className="subscription-grid";const days=daysLeft(sub.expirationDate);
+      [["ACTIVATION",formatDate(sub.activationDate)],["EXPIRATION",formatDate(sub.expirationDate)],["PRIX",formatMoney(sub.price)]].forEach(([label,value])=>{const box=document.createElement("div");box.className="subscription-info";addText(box,"small",label);addText(box,"strong",value);grid.appendChild(box);});body.appendChild(grid);
+      if(sub.status!=="expired"&&days!==null&&days>=0&&days<=7){const button=document.createElement("button");button.type="button";button.className="full";button.style.marginTop="12px";button.textContent="Rappel sur WhatsApp";button.addEventListener("click",()=>window.open(reminderLink(sub,days),"_blank","noopener"));body.appendChild(button);}
+      card.append(head,body);group.appendChild(card);
     });
-    body.appendChild(grid);
-
-    // Rappel : de J-7 jusqu'au jour d'expiration
-    if(sub.status!=="expired"&&days!==null&&days>=0&&days<=7){
-      const step=days<=1?"J-1":days<=3?"J-3":"J-7";
-      const button=document.createElement("button");
-      button.type="button";
-      button.className="full";
-      button.style.marginTop="12px";
-      button.textContent="Rappel "+step+" sur WhatsApp";
-      button.addEventListener("click",()=>
-        window.open(reminderLink(sub,days),"_blank","noopener"));
-      body.appendChild(button);
-    }
-
-    card.append(head,body);
-    subscriptionsList.appendChild(card);
+    subscriptionsList.appendChild(group);
   });
 }
-
 async function loadSubscriptions(){
   const error=document.getElementById("subscriptionsError");
   error.textContent="";
@@ -735,6 +598,9 @@ async function loadPayments(){
     renderPayments(data.payments||[]);
   }catch(e){error.textContent=e.message||"Erreur de chargement.";}
 }
+
+async function loadSettings(){const error=document.getElementById("settingsError");error.textContent="";try{const response=await fetch("/api/admin/settings");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness||"";}catch(e){error.textContent=e.message||"Chargement impossible.";}}
+async function saveSettings(){const error=document.getElementById("settingsError");error.textContent="";const button=document.getElementById("saveSettingsBtn");button.disabled=true;try{const response=await fetch("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsappBusiness:document.getElementById("whatsappBusinessInput").value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness;error.textContent="Numéro WhatsApp enregistré.";}catch(e){error.textContent=e.message||"Enregistrement impossible.";}finally{button.disabled=false;}}
 
 function setFinanceDates(){
   const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
@@ -819,7 +685,7 @@ async function savePrices(){
  }catch(e){error.textContent=e.message||"Erreur d’enregistrement.";}finally{button.disabled=false;}
 }
 function showSection(name){
-  const sections=["orders","subscriptions","finance","customers","payments","prices"];
+  const sections=["orders","subscriptions","finance","customers","payments","prices","settings"];
   sections.forEach(section=>{
     document.getElementById(section+"Section").classList.toggle("hidden",section!==name);
     document.getElementById(section+"Tab").classList.toggle("active",section===name);
@@ -829,6 +695,7 @@ function showSection(name){
   if(name==="customers")loadCustomers();
   if(name==="payments")loadPayments();
   if(name==="prices")loadPrices();
+  if(name==="settings")loadSettings();
 }
 document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
 document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
@@ -836,6 +703,9 @@ document.getElementById("financeTab").addEventListener("click",()=>showSection("
 document.getElementById("customersTab").addEventListener("click",()=>showSection("customers"));
 document.getElementById("paymentsTab").addEventListener("click",()=>showSection("payments"));
 document.getElementById("pricesTab").addEventListener("click",()=>showSection("prices"));
+document.getElementById("settingsTab").addEventListener("click",()=>showSection("settings"));
+document.getElementById("refreshSettingsBtn").addEventListener("click",loadSettings);
+document.getElementById("saveSettingsBtn").addEventListener("click",saveSettings);
 document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices);
 document.getElementById("savePricesBtn").addEventListener("click",savePrices);
 document.getElementById("refreshCustomersBtn").addEventListener("click",loadCustomers);
