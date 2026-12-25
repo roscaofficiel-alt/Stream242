@@ -222,7 +222,7 @@ function renderDurations(){
  host.appendChild(wrap);
 }
 function selectDuration(d){selectedDuration=d;renderDurations();}
-function addToCart(){function addToCart(){
+function addToCart(){
  if(!selectedService||!selectedOffer)return;
  if(offerPrice(selectedOffer,selectedDuration)<=0){showToast("Cette formule n’est pas encore disponible");return;}
  if(cart.some(x=>x.offerId===selectedOffer.id&&x.duration===selectedDuration)){
