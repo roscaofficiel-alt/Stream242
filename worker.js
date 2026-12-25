@@ -153,6 +153,18 @@ async function ensurePricesTable(env) {
   for (const serviceId of services) for (const duration of durations) statements.push(env.DB.prepare('INSERT OR IGNORE INTO subscription_prices (service_id,duration,price_xaf) VALUES (?, ?, 0)').bind(serviceId,duration));
   if (statements.length) await env.DB.batch(statements);
 }
+async function ensureOffersTable(env) {
+  await ensurePricesTable(env);
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, service_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT "", active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS offer_prices (offer_id TEXT NOT NULL, duration TEXT NOT NULL, price_xaf INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(offer_id,duration))').run();
+  const services=['netflix','disney','youtube','spotify','apple','canva','prime']; const durations=['1 mois','3 mois','12 mois']; const statements=[];
+  for (const serviceId of services) {
+    const offerId=serviceId+'-standard';
+    statements.push(env.DB.prepare("INSERT OR IGNORE INTO offers (id,service_id,name,description,active,sort_order) VALUES (?,?,'Standard','Formule standard',1,0)").bind(offerId,serviceId));
+    for (const duration of durations) statements.push(env.DB.prepare("INSERT OR IGNORE INTO offer_prices (offer_id,duration,price_xaf) SELECT ?, ?, price_xaf FROM subscription_prices WHERE service_id=? AND duration=?").bind(offerId,duration,serviceId,duration));
+  }
+  await env.DB.batch(statements);
+}
 
 function json(data, status = 200, extraHeaders = {}) {
   return Response.json(data, {
@@ -466,7 +478,17 @@ export default {
       try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
       catch { return json({ error:"Paramètres indisponibles." },500); }
     }
-    // Tarifs publics de la boutique
+    // Catalogue public des offres et tarifs associés
+    if (url.pathname === "/api/offers" && request.method === "GET") {
+      try {
+        await ensureOffersTable(env);
+        const result=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.duration,p.price_xaf FROM offers o LEFT JOIN offer_prices p ON p.offer_id=o.id WHERE o.active=1 ORDER BY o.service_id,o.sort_order,o.created_at,p.duration").all();
+        const map=new Map();
+        for(const r of result.results||[]){if(!map.has(r.id))map.set(r.id,{id:r.id,serviceId:r.service_id,name:r.name,description:r.description,prices:{}});if(r.duration)map.get(r.id).prices[r.duration]=Number(r.price_xaf||0);}
+        return json({success:true,offers:Array.from(map.values())});
+      } catch { return json({error:"Impossible de charger les formules."},500); }
+    }
+    // Tarifs historiques conservés pour compatibilité
     if (url.pathname === "/api/prices" && request.method === "GET") {
       try { await ensurePricesTable(env); const result=await env.DB.prepare("SELECT service_id,duration,price_xaf FROM subscription_prices ORDER BY service_id,duration").all(); return json({success:true,prices:(result.results||[]).map(row=>({serviceId:row.service_id,duration:row.duration,price:Number(row.price_xaf||0)}))}); }
       catch { return json({error:"Impossible de récupérer les tarifs."},500); }
@@ -511,9 +533,16 @@ export default {
 
         const id = crypto.randomUUID();
 
-        await ensurePricesTable(env);
-        const validServices=new Set(["netflix","disney","youtube","spotify","apple","canva","prime"]); const validDurations=new Set(["1 mois","3 mois","12 mois"]); let total=0; const pricedItems=[];
-        for (const item of items) { const serviceId=String(item?.id||""); const duration=String(item?.duration||""); if(!validServices.has(serviceId)||!validDurations.has(duration)) return json({error:"Service ou durée invalide."},400); const row=await env.DB.prepare("SELECT price_xaf FROM subscription_prices WHERE service_id=? AND duration=?").bind(serviceId,duration).first(); const price=Number(row?.price_xaf||0); if(!Number.isSafeInteger(price)||price<=0) return json({error:"Tarif non défini pour "+serviceId+" ("+duration+")."},400); total+=price; pricedItems.push({id:serviceId,name:String(item.name||serviceId),duration,price}); }
+        await ensureOffersTable(env);
+        const validDurations=new Set(["1 mois","3 mois","12 mois"]); let total=0; const pricedItems=[];
+        for(const item of items){
+          const offerId=String(item?.offerId||"");const duration=String(item?.duration||"");
+          if(!offerId||!validDurations.has(duration))return json({error:"Formule ou durée invalide."},400);
+          const row=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.price_xaf FROM offers o JOIN offer_prices p ON p.offer_id=o.id WHERE o.id=? AND o.active=1 AND p.duration=?").bind(offerId,duration).first();
+          if(!row)return json({error:"Cette formule n'est plus disponible."},400);
+          const price=Number(row.price_xaf||0);if(!Number.isSafeInteger(price)||price<=0)return json({error:"Tarif non défini pour "+row.name+" ("+duration+")."},400);
+          total+=price;pricedItems.push({id:row.service_id,offerId:row.id,name:row.name,description:row.description||"",duration,price});
+        }
 
         await env.DB.prepare(`
           INSERT INTO orders
@@ -894,6 +923,33 @@ total: subscriptions.length,
     if (url.pathname === "/api/admin/prices" && request.method === "PUT") {
       if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
       try { const body=await request.json(); if(!Array.isArray(body.prices)||body.prices.length!==21) return json({error:"Les 21 tarifs sont requis."},400); await ensurePricesTable(env); const services=new Set(["netflix","disney","youtube","spotify","apple","canva","prime"]); const durations=new Set(["1 mois","3 mois","12 mois"]); const seen=new Set(); const statements=[]; for(const item of body.prices){const serviceId=String(item?.serviceId||"");const duration=String(item?.duration||"");const price=Number(item?.price);const key=serviceId+"|"+duration;if(!services.has(serviceId)||!durations.has(duration)||!Number.isSafeInteger(price)||price<0||seen.has(key))return json({error:"Tarif invalide."},400);seen.add(key);statements.push(env.DB.prepare("INSERT INTO subscription_prices(service_id,duration,price_xaf,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(service_id,duration) DO UPDATE SET price_xaf=excluded.price_xaf,updated_at=CURRENT_TIMESTAMP").bind(serviceId,duration,price));} if(seen.size!==21)return json({error:"Tarifs incomplets."},400); await env.DB.batch(statements); return json({success:true,message:"Tarifs enregistrés."}); } catch { return json({error:"Enregistrement impossible."},500); }
+    }
+
+    // Gestion des formules commerciales
+    if (url.pathname === "/api/admin/offers" && request.method === "GET") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        await ensureOffersTable(env);
+        const result=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,o.active,p.duration,p.price_xaf FROM offers o LEFT JOIN offer_prices p ON p.offer_id=o.id ORDER BY o.service_id,o.sort_order,o.created_at,p.duration").all();
+        const map=new Map();
+        for(const r of result.results||[]){if(!map.has(r.id))map.set(r.id,{id:r.id,serviceId:r.service_id,name:r.name,description:r.description,active:Boolean(r.active),prices:{}});if(r.duration)map.get(r.id).prices[r.duration]=Number(r.price_xaf||0);}
+        return json({success:true,offers:Array.from(map.values())});
+      }catch{return json({error:"Chargement des formules impossible."},500);}
+    }
+    if (url.pathname === "/api/admin/offers" && request.method === "PUT") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        const body=await request.json();if(!Array.isArray(body.offers)||!body.offers.length||body.offers.length>100)return json({error:"Catalogue invalide."},400);
+        await ensureOffersTable(env);
+        const services=new Set(["netflix","disney","youtube","spotify","apple","canva","prime"]);const durations=["1 mois","3 mois","12 mois"];const ids=new Set();const statements=[];
+        for(let i=0;i<body.offers.length;i++){
+          const o=body.offers[i];const id=String(o?.id||"");const serviceId=String(o?.serviceId||"");const name=String(o?.name||"").trim();const description=String(o?.description||"").trim();
+          if(!/^[a-z0-9-]{3,80}$/.test(id)||ids.has(id)||!services.has(serviceId)||!name||name.length>80||description.length>500)return json({error:"Une formule contient des informations invalides."},400);
+          ids.add(id);statements.push(env.DB.prepare("INSERT INTO offers(id,service_id,name,description,active,sort_order,updated_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET service_id=excluded.service_id,name=excluded.name,description=excluded.description,active=excluded.active,sort_order=excluded.sort_order,updated_at=CURRENT_TIMESTAMP").bind(id,serviceId,name,description,o.active===false?0:1,i));
+          for(const d of durations){const price=Number(o.prices?.[d]??0);if(!Number.isSafeInteger(price)||price<0)return json({error:"Tarifs invalides."},400);statements.push(env.DB.prepare("INSERT INTO offer_prices(offer_id,duration,price_xaf,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(offer_id,duration) DO UPDATE SET price_xaf=excluded.price_xaf,updated_at=CURRENT_TIMESTAMP").bind(id,d,price));}
+        }
+        await env.DB.batch(statements);return json({success:true,message:"Formules enregistrées."});
+      }catch{return json({error:"Enregistrement des formules impossible."},500);}
     }
 
     // Liste des commandes administrateur
