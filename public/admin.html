@@ -526,15 +526,17 @@ function renderOrders(orders,target=ordersList){
         if(item.activationStatus==="activated"&&item.stockProfileLabel){
           addText(detail,"small","Profil attribué : "+item.stockProfileLabel);
         }else if(managed){
-          profileSelect=document.createElement("select");profileSelect.className="order-stock-select";profileSelect.disabled=order.paymentStatus!=="confirmed";
+          profileSelect=document.createElement("select");profileSelect.className="order-stock-select";profileSelect.disabled=item.activationStatus==="activated";
           const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=available.length?"Choisir le profil à attribuer":"Aucun profil disponible pour ce service";profileSelect.append(placeholder);
           available.forEach(profile=>{const option=document.createElement("option");option.value=profile.id;option.textContent=profile.accountLabel+" · "+profile.profileLabel;profileSelect.append(option);});
-          addText(detail,"div",available.length?"Le profil sera réservé lors de l'activation.":"Ajoute ou libère un profil dans le stock avant l'activation.","stock-assignment-note");
-          detail.append(profileSelect);
+          if(item.stockProfileId&&available.some(p=>p.id===item.stockProfileId))profileSelect.value=item.stockProfileId;
+          const note=document.createElement("div");note.className="stock-assignment-note";note.textContent=available.length?(item.stockProfileLabel?"Choix enregistré : "+item.stockProfileLabel+" · Réservation à l'activation.":"Choisis un profil, même avant la confirmation du paiement."):"Ajoute ou libère un profil dans le stock avant l'activation.";
+          profileSelect.addEventListener("change",()=>saveOrderProfile(order.id,index,profileSelect,note));
+          detail.append(profileSelect,note);
         }
         const activate=document.createElement("button");activate.type="button";activate.className="activate-btn";activate.textContent=item.activationStatus==="activated"?"Activé":"Activer";
-        activate.disabled=order.paymentStatus!=="confirmed"||item.activationStatus==="activated"||(managed&&(!available.length||!profileSelect));
-        activate.addEventListener("click",()=>updateOrder(order.id,"activate_item",activate,index,profileSelect?.value||""));
+        activate.disabled=order.paymentStatus!=="confirmed"||item.activationStatus==="activated"||(managed&&(!available.length||!profileSelect||!profileSelect.value));
+        activate.addEventListener("click",()=>updateOrder(order.id,"activate_item",activate,index,profileSelect?.value||item.stockProfileId||""));
         line.append(detail,activate);body.appendChild(line);
       });
       const tracking=document.createElement("div");tracking.className="tracking";
@@ -551,6 +553,34 @@ function renderOrders(orders,target=ordersList){
     target.appendChild(group);
   });
 }
+async function saveOrderProfile(orderId,itemIndex,select,note){
+  const previous=select.dataset.savedValue||"";
+  const chosen=select.value;
+  select.disabled=true;
+  try{
+    const response=await fetch("/api/admin/orders/update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId,action:"select_profile",itemIndex,stockProfileId:chosen})});
+    const result=await response.json();
+    if(!response.ok||!result.success)throw new Error(result.error||"Impossible d'enregistrer ce choix.");
+    select.dataset.savedValue=chosen;
+    const profile=orderStockProfiles.find(p=>p.id===chosen);
+    note.textContent=chosen?"Choix enregistré : "+(profile?.profileLabel||"profil")+" · Le profil sera réservé à l'activation.":"Aucun profil sélectionné.";
+    const button=select.closest(".item-line")?.querySelector("button.activate-btn");
+    if(button)button.disabled=select.closest(".customer-order-item")?.querySelector(".status")?.textContent==="Paiement confirmé";
+  }catch(error){
+    select.value=previous;
+    alert(error.message||"Erreur lors du choix du profil.");
+  }finally{
+    select.disabled=false;
+    const button=select.closest(".item-line")?.querySelector("button.activate-btn");
+    if(button){
+      const line=select.closest(".item-line");
+      const orderCard=select.closest(".customer-order-item");
+      const paymentConfirmed=orderCard?.querySelector(".track-box.paid")!==null;
+      button.disabled=!paymentConfirmed||!select.value;
+    }
+  }
+}
+
 async function updateOrder(orderId,action,button,itemIndex,stockProfileId){
   const message=action==="confirm_payment"
     ?"Confirmer que le paiement de cette commande a bien été reçu ?"
