@@ -579,7 +579,11 @@ async function loadOrders(){
       throw new Error(result.error||"Erreur de chargement."
                       );
     }
-    const orders=result.orders||[];\n    renderOrders(orders);\n    const pending=orders.filter(order=>(order.paymentStatus||"pending")==="pending");\n    renderOrders(pending,document.getElementById("pendingOrdersList"));\n    document.getElementById("pendingOrdersDot").classList.toggle("visible",pending.length>0);
+    const orders=result.orders||[];
+    renderOrders(orders);
+    const pending=orders.filter(order=>(order.paymentStatus||"pending")==="pending");
+    renderOrders(pending,document.getElementById("pendingOrdersList"));
+    document.getElementById("pendingOrdersDot").classList.toggle("visible",pending.length>0);
   }catch(e){
     error.textContent=e.message||"Erreur de chargement.";
   }
