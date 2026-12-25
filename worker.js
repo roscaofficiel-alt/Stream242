@@ -567,8 +567,9 @@ export default {
         }, 201);
 
       } catch (error) {
+        console.error("STREAM242 order creation error:", error);
         return json(
-          { error: "Impossible d'enregistrer la commande." },
+          { error: "Erreur technique lors de l'enregistrement. Réessayez dans un instant." },
           500
         );
       }
