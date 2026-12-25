@@ -320,7 +320,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   cart=[];saveCart();updateCount();
 
  }catch(err){
-  error.textContent="Impossible d'enregistrer la commande. Vérifiez votre connexion et réessayez.";
+  error.textContent=err?.message||"Impossible d'enregistrer la commande. Vérifiez votre connexion et réessayez.";
   error.style.display="block";
  }finally{
   submitButton.disabled=false;
