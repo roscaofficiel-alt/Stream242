@@ -9,6 +9,30 @@ async function ensureOrdersTable(env) {
       items_json TEXT NOT NULL,
       total_xaf INTEGER DEFAULT 0,
       status TEXT DEFAULT 'pending',
+      payment_status TEXT DEFAULT 'pending',
+      activation_status TEXT DEFAULT 'pending',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+
+  // Ajout des colonnes si la table existait déjà
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'pending'"
+    ).run();
+  } catch {}
+
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE orders ADD COLUMN activation_status TEXT DEFAULT 'pending'"
+    ).run();
+  } catch {}
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS order_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id TEXT NOT NULL,
+      action TEXT NOT NULL,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
@@ -27,6 +51,7 @@ function json(data, status = 200, extraHeaders = {}) {
 function base64urlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
+
   return btoa(binary)
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
@@ -37,6 +62,7 @@ function base64urlDecode(value) {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
   const binary = atob(padded);
+
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
@@ -62,6 +88,7 @@ async function createSession(secret) {
   );
 
   const key = await getSigningKey(secret);
+
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
@@ -85,6 +112,7 @@ async function verifySession(request, secret) {
     if (parts.length !== 2) return false;
 
     const key = await getSigningKey(secret);
+
     const valid = await crypto.subtle.verify(
       "HMAC",
       key,
@@ -100,6 +128,7 @@ async function verifySession(request, secret) {
 
     return payload.sub === "admin" &&
       Number(payload.exp) > Math.floor(Date.now() / 1000);
+
   } catch {
     return false;
   }
@@ -107,25 +136,33 @@ async function verifySession(request, secret) {
 
 async function sameSecret(a, b) {
   const encoder = new TextEncoder();
+
   const hashA = new Uint8Array(
     await crypto.subtle.digest("SHA-256", encoder.encode(a))
   );
+
   const hashB = new Uint8Array(
     await crypto.subtle.digest("SHA-256", encoder.encode(b))
   );
 
   let difference = 0;
+
   for (let i = 0; i < hashA.length; i++) {
     difference |= hashA[i] ^ hashB[i];
   }
+
   return difference === 0;
+}
+
+async function requireAdmin(request, env) {
+  return verifySession(request, env.ADMIN_SESSION_SECRET || "");
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Diagnostic sécurisé : affiche uniquement la présence des secrets
+    // Diagnostic
     if (
       url.pathname === "/api/admin/diagnostic" &&
       request.method === "GET"
@@ -164,6 +201,7 @@ export default {
         await ensureOrdersTable(env);
 
         const id = crypto.randomUUID();
+
         const total = Math.max(
           0,
           Number.isFinite(Number(body.total)) ? Number(body.total) : 0
@@ -211,6 +249,7 @@ export default {
         }
 
         const body = await request.json();
+
         const username = String(body.username || "").trim();
         const password = String(body.password || "");
 
@@ -218,6 +257,7 @@ export default {
           username,
           env.ADMIN_USERNAME
         );
+
         const validPassword = await sameSecret(
           password,
           env.ADMIN_PASSWORD
@@ -249,16 +289,13 @@ export default {
       }
     }
 
-    // Vérification de la session administrateur
+    // Vérification de session
     if (url.pathname === "/api/admin/session" && request.method === "GET") {
-      const authenticated = await verifySession(
-        request,
-        env.ADMIN_SESSION_SECRET || ""
-      );
+      const authenticated = await requireAdmin(request, env);
       return json({ authenticated });
     }
 
-    // Déconnexion administrateur
+    // Déconnexion
     if (url.pathname === "/api/admin/logout" && request.method === "POST") {
       return json(
         { success: true },
@@ -270,14 +307,155 @@ export default {
       );
     }
 
-    // Consultation des commandes par l'administrateur
-    if (url.pathname === "/api/admin/orders" && request.method === "GET") {
-      const authenticated = await verifySession(
-        request,
-        env.ADMIN_SESSION_SECRET || ""
-      );
+    // Gestion des paiements et des activations
+    if (
+      url.pathname === "/api/admin/orders/update" &&
+      request.method === "POST"
+    ) {
+      if (!(await requireAdmin(request, env))) {
+        return json({ error: "Accès non autorisé." }, 401);
+      }
 
-      if (!authenticated) {
+      try {
+        await ensureOrdersTable(env);
+
+        const body = await request.json();
+
+        const orderId = String(body.orderId || "").trim();
+        const action = String(body.action || "").trim();
+
+        if (!orderId || !["confirm_payment", "activate"].includes(action)) {
+          return json({ error: "Action ou commande invalide." }, 400);
+        }
+
+        const order = await env.DB.prepare(`
+          SELECT id, payment_status, activation_status
+          FROM orders
+          WHERE id = ?
+        `).bind(orderId).first();
+
+        if (!order) {
+          return json({ error: "Commande introuvable." }, 404);
+        }
+
+        if (action === "confirm_payment") {
+          if (order.payment_status === "confirmed") {
+            return json({
+              error: "Le paiement est déjà confirmé."
+            }, 409);
+          }
+
+          if (order.payment_status !== "pending") {
+            return json({
+              error: "Statut de paiement invalide."
+            }, 409);
+          }
+
+          await env.DB.batch([
+            env.DB.prepare(`
+              UPDATE orders
+              SET payment_status = 'confirmed',
+                  status = 'paid'
+              WHERE id = ?
+                AND payment_status = 'pending'
+            `).bind(orderId),
+
+            env.DB.prepare(`
+              INSERT INTO order_history (order_id, action)
+              VALUES (?, ?)
+            `).bind(orderId, "Paiement confirmé")
+          ]);
+
+          return json({
+            success: true,
+            message: "Paiement confirmé."
+          });
+        }
+
+        if (action === "activate") {
+          if (order.payment_status !== "confirmed") {
+            return json({
+              error: "Le paiement doit être confirmé avant l'activation."
+            }, 409);
+          }
+
+          if (order.activation_status === "activated") {
+            return json({
+              error: "Cette commande est déjà activée."
+            }, 409);
+          }
+
+          await env.DB.batch([
+            env.DB.prepare(`
+              UPDATE orders
+              SET activation_status = 'activated',
+                  status = 'active'
+              WHERE id = ?
+                AND payment_status = 'confirmed'
+                AND activation_status = 'pending'
+            `).bind(orderId),
+
+            env.DB.prepare(`
+              INSERT INTO order_history (order_id, action)
+              VALUES (?, ?)
+            `).bind(orderId, "Abonnement activé")
+          ]);
+
+          return json({
+            success: true,
+            message: "Abonnement activé."
+          });
+        }
+
+      } catch (error) {
+        return json(
+          { error: "Impossible de mettre à jour la commande." },
+          500
+        );
+      }
+    }
+
+    // Historique d'une commande
+    if (
+      url.pathname === "/api/admin/orders/history" &&
+      request.method === "GET"
+    ) {
+      if (!(await requireAdmin(request, env))) {
+        return json({ error: "Accès non autorisé." }, 401);
+      }
+
+      try {
+        await ensureOrdersTable(env);
+
+        const orderId = url.searchParams.get("orderId");
+
+        if (!orderId) {
+          return json({ error: "Identifiant de commande manquant." }, 400);
+        }
+
+        const result = await env.DB.prepare(`
+          SELECT action, created_at
+          FROM order_history
+          WHERE order_id = ?
+          ORDER BY created_at DESC
+        `).bind(orderId).all();
+
+        return json({
+          success: true,
+          history: result.results || []
+        });
+
+      } catch (error) {
+        return json(
+          { error: "Impossible de récupérer l'historique." },
+          500
+        );
+      }
+    }
+
+    // Consultation des commandes administrateur
+    if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+      if (!(await requireAdmin(request, env))) {
         return json({ error: "Accès non autorisé." }, 401);
       }
 
@@ -293,6 +471,8 @@ export default {
             items_json,
             total_xaf,
             status,
+            payment_status,
+            activation_status,
             created_at
           FROM orders
           ORDER BY created_at DESC
@@ -301,6 +481,7 @@ export default {
 
         const orders = (result.results || []).map(order => {
           let items = [];
+
           try {
             items = JSON.parse(order.items_json || "[]");
           } catch {
@@ -315,6 +496,8 @@ export default {
             items,
             total: order.total_xaf,
             status: order.status,
+            paymentStatus: order.payment_status || "pending",
+            activationStatus: order.activation_status || "pending",
             createdAt: order.created_at
           };
         });
