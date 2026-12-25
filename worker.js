@@ -66,6 +66,26 @@ async function ensureOrdersTable(env) {
   `).run();
 }
 
+
+async function ensureFinanceTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS finance_entries (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL CHECK(type IN ('supplier', 'expense')),
+      category TEXT NOT NULL,
+      vendor TEXT DEFAULT '',
+      description TEXT NOT NULL,
+      amount_xaf INTEGER NOT NULL,
+      entry_date TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+  await env.DB.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_finance_entries_date
+    ON finance_entries(entry_date DESC)
+  `).run();
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   return Response.json(data, {
     status,
@@ -856,6 +876,77 @@ total: subscriptions.length,
           { error: "Impossible de récupérer les commandes." },
           500
         );
+      }
+    }
+
+
+    // Gestion financière (administrateur uniquement)
+    if (url.pathname === "/api/admin/finance" && request.method === "GET") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
+      try {
+        await ensureOrdersTable(env);
+        await ensureFinanceTable(env);
+        const revenueRow = await env.DB.prepare(`
+          SELECT COALESCE(SUM(total_xaf), 0) AS total FROM orders WHERE payment_status = 'confirmed'
+        `).first();
+        const costs = await env.DB.prepare(`
+          SELECT type, COALESCE(SUM(amount_xaf), 0) AS total FROM finance_entries GROUP BY type
+        `).all();
+        const entries = await env.DB.prepare(`
+          SELECT id, type, category, vendor, description, amount_xaf, entry_date, created_at
+          FROM finance_entries ORDER BY entry_date DESC, created_at DESC
+        `).all();
+        const supplierCosts = Number((costs.results || []).find(x => x.type === "supplier")?.total || 0);
+        const operatingExpenses = Number((costs.results || []).find(x => x.type === "expense")?.total || 0);
+        const revenue = Number(revenueRow?.total || 0);
+        return json({ success: true, summary: {
+          revenue, supplierCosts, operatingExpenses,
+          totalCosts: supplierCosts + operatingExpenses,
+          profit: revenue - supplierCosts - operatingExpenses
+        }, entries: (entries.results || []).map(row => ({
+          id: row.id, type: row.type, category: row.category, vendor: row.vendor,
+          description: row.description, amount: Number(row.amount_xaf),
+          date: row.entry_date, createdAt: row.created_at
+        })) });
+      } catch (error) {
+        return json({ error: "Impossible de récupérer les données financières." }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/admin/finance/entries" && request.method === "POST") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
+      try {
+        await ensureFinanceTable(env);
+        const body = await request.json();
+        const type = String(body.type || ""), category = String(body.category || "").trim();
+        const vendor = String(body.vendor || "").trim(), description = String(body.description || "").trim();
+        const amount = Number(body.amount), date = String(body.date || "");
+        if (!["supplier", "expense"].includes(type) || !category || !description ||
+            !Number.isSafeInteger(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            (type === "supplier" && !vendor)) {
+          return json({ error: "Vérifie les champs et le montant saisi." }, 400);
+        }
+        await env.DB.prepare(`
+          INSERT INTO finance_entries (id, type, category, vendor, description, amount_xaf, entry_date)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).bind(crypto.randomUUID(), type, category, vendor, description, amount, date).run();
+        return json({ success: true, message: "Opération enregistrée." }, 201);
+      } catch (error) {
+        return json({ error: "Impossible d'enregistrer cette opération." }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/admin/finance/entries" && request.method === "DELETE") {
+      if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
+      try {
+        await ensureFinanceTable(env);
+        const body = await request.json(), id = String(body.id || "").trim();
+        if (!id) return json({ error: "Identifiant manquant." }, 400);
+        const result = await env.DB.prepare("DELETE FROM finance_entries WHERE id = ?").bind(id).run();
+        if (!result.meta?.changes) return json({ error: "Opération introuvable." }, 404);
+        return json({ success: true });
+      } catch (error) {
+        return json({ error: "Impossible de supprimer cette opération." }, 500);
       }
     }
 
