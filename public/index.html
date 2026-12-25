@@ -308,6 +308,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
    '<div class="summary-line"><span>WhatsApp</span><span>'+escapeText(phone)+'</span></div>'+
    '<div class="summary-line"><span>Référence</span><strong>'+escapeText(result.orderId)+'</strong></div>'+
    '<div class="summary-line"><span>Statut</span><strong>En attente de paiement</strong></div>';
+  await loadPublicSettings();
   const whatsappButton=document.getElementById("whatsappOrderButton");
   whatsappButton.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(message);
   cart=[];saveCart();updateCount();
