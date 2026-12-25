@@ -300,30 +300,26 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   }
   const pricedItems=Array.isArray(result.items)?result.items:orderItems.map(item=>({...item,price:0}));
   const orderTotal=Number(result.total||0);
-  const lines=pricedItems.map((item,index)=>{
+  const lines=pricedItems.map(item=>{
    const service=services.find(service=>service.id===item.id);
-   const serviceName=service?.name||item.name;
-   const offerName=item.name&&item.name!==serviceName?" — "+item.name:"";
-   return (index+1)+". "+serviceName+offerName+"\n   Durée : "+item.duration+"\n   Prix : "+money(item.price);
-  }).join("\n\n");
+   const serviceName=service?.name||"";
+   const offerName=item.name&&item.name!==serviceName?" "+item.name:"";
+   return "Abonnement "+(serviceName||item.name)+offerName+" "+item.duration+" : "+money(item.price);
+  }).join("\n");
   const message=[
-   "Bonjour STREAM242 👋",
+   "Bonjour STREAM242,",
    "",
-   "Je souhaite finaliser la commande effectuée sur votre boutique.",
+   "Je viens de valider une commande sur votre site.",
    "",
-   "🧾 RÉCAPITULATIF DE LA COMMANDE",
-   "Référence : "+result.orderId,
-   "",
-   "👤 INFORMATIONS CLIENT",
    "Nom : "+firstName+" "+lastName,
    "WhatsApp : "+phone,
+   "Référence : "+result.orderId,
    "",
-   "📦 ABONNEMENTS",
    lines,
    "",
-   "💰 TOTAL À PAYER : "+money(orderTotal),
+   "Montant total : "+money(orderTotal),
    "",
-   "Merci de me communiquer les modalités de paiement afin que je puisse recevoir mes accès."
+   "Merci de m'indiquer la procédure pour finaliser le paiement et recevoir mes accès."
   ].join("\n");
   document.getElementById("successText").textContent="Merci "+firstName+" "+lastName+". Votre commande est enregistrée. Contactez maintenant notre agent pour poursuivre.";
   document.getElementById("successSummary").innerHTML=submittedSummary+
