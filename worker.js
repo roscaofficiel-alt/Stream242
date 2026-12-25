@@ -35,6 +35,35 @@ async function ensureOrdersTable(env) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      service_id TEXT NOT NULL,
+      service_name TEXT NOT NULL,
+      duration TEXT NOT NULL,
+      first_name TEXT NOT NULL,
+      last_name TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      activation_date TEXT NOT NULL,
+      expiration_date TEXT NOT NULL,
+      price_xaf INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      reminder_sent_at TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+
+  await env.DB.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_subscriptions_order
+    ON subscriptions(order_id)
+  `).run();
+
+  await env.DB.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_subscriptions_expiration
+    ON subscriptions(expiration_date)
+  `).run();
 }
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -155,6 +184,175 @@ async function sameSecret(a, b) {
 
 async function requireAdmin(request, env) {
   return verifySession(request, env.ADMIN_SESSION_SECRET || "");
+}
+
+// Conversion des durées en nombre de mois
+function getDurationMonths(duration) {
+  const match = String(duration || "").match(/^(\d+)\s*mois$/i);
+  if (!match) return 0;
+
+  const months = Number(match[1]);
+
+  return [1, 3, 12].includes(months) ? months : 0;
+}
+
+// Ajout de mois en conservant correctement le jour du mois
+function addMonths(dateValue, months) {
+  const date = new Date(
+    String(dateValue).replace(" ", "T") + "Z"
+  );
+
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Date d'activation invalide.");
+  }
+
+  const day = date.getUTCDate();
+
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+
+  const lastDay = new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth() + 1,
+      0
+    )
+  ).getUTCDate();
+
+  date.setUTCDate(Math.min(day, lastDay));
+
+  return date.toISOString().slice(0, 19).replace("T", " ");
+}
+
+function currentSqlDate() {
+  return new Date().toISOString().slice(0, 19).replace("T", " ");
+}
+
+// Préparation d'une fiche d'abonnement
+function makeSubscription(order, item, activationDate, id) {
+  const months = getDurationMonths(item.duration);
+
+  if (!months) {
+    throw new Error("Durée d'abonnement non reconnue.");
+  }
+
+  return {
+    id,
+    orderId: order.id,
+    serviceId: String(item.id || item.name || "service"),
+    serviceName: String(item.name || item.id || "Service"),
+    duration: String(item.duration),
+    firstName: order.first_name,
+    lastName: order.last_name,
+    whatsapp: order.whatsapp,
+    activationDate,
+    expirationDate: addMonths(activationDate, months)
+  };
+}
+
+// Création des fiches en base de données
+function subscriptionInsert(env, subscription, ignoreDuplicate = false) {
+  return env.DB.prepare(`
+    INSERT ${ignoreDuplicate ? "OR IGNORE" : ""} INTO subscriptions (
+      id,
+      order_id,
+      service_id,
+      service_name,
+      duration,
+      first_name,
+      last_name,
+      whatsapp,
+      activation_date,
+      expiration_date,
+      price_xaf,
+      status
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'active')
+  `).bind(
+    subscription.id,
+    subscription.orderId,
+    subscription.serviceId,
+    subscription.serviceName,
+    subscription.duration,
+    subscription.firstName,
+    subscription.lastName,
+    subscription.whatsapp,
+    subscription.activationDate,
+    subscription.expirationDate
+  );
+}
+
+// Récupération des anciennes commandes déjà activées
+// pour créer leurs fiches sans modifier leur date d'activation.
+async function migrateActivatedOrders(env) {
+  const result = await env.DB.prepare(`
+    SELECT
+      id,
+      first_name,
+      last_name,
+      whatsapp,
+      items_json
+    FROM orders
+    WHERE activation_status = 'activated'
+  `).all();
+
+  for (const order of result.results || []) {
+    const existing = await env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM subscriptions
+      WHERE order_id = ?
+    `).bind(order.id).first();
+
+    if (Number(existing?.total || 0) > 0) continue;
+
+    const history = await env.DB.prepare(`
+      SELECT created_at
+      FROM order_history
+      WHERE order_id = ?
+        AND action = 'Abonnement activé'
+      ORDER BY created_at ASC
+      LIMIT 1
+    `).bind(order.id).first();
+
+    // On ne crée pas de fausse date si l'activation
+    // historique n'est pas disponible.
+    if (!history?.created_at) continue;
+
+    let items = [];
+
+    try {
+      items = JSON.parse(order.items_json || "[]");
+    } catch {
+      continue;
+    }
+
+    if (!Array.isArray(items) || !items.length) continue;
+
+    const statements = [];
+
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+
+      try {
+        const subscription = makeSubscription(
+          order,
+          item,
+          history.created_at,
+          `legacy-${order.id}-${index}`
+        );
+
+        statements.push(
+          subscriptionInsert(env, subscription, true)
+        );
+      } catch {
+        // Une durée inconnue est ignorée sans bloquer les autres.
+      }
+    }
+
+    if (statements.length) {
+      await env.DB.batch(statements);
+    }
+  }
 }
 
 export default {
@@ -328,7 +526,14 @@ export default {
         }
 
         const order = await env.DB.prepare(`
-          SELECT id, payment_status, activation_status
+          SELECT
+            id,
+            first_name,
+            last_name,
+            whatsapp,
+            items_json,
+            payment_status,
+            activation_status
           FROM orders
           WHERE id = ?
         `).bind(orderId).first();
@@ -384,7 +589,43 @@ export default {
             }, 409);
           }
 
-          await env.DB.batch([
+          let items;
+
+          try {
+            items = JSON.parse(order.items_json || "[]");
+          } catch {
+            return json({
+              error: "Les articles de cette commande sont illisibles."
+            }, 400);
+          }
+
+          if (!Array.isArray(items) || !items.length) {
+            return json({
+              error: "Cette commande ne contient aucun abonnement."
+            }, 400);
+          }
+
+          const activationDate = currentSqlDate();
+          const subscriptions = [];
+
+          try {
+            items.forEach((item, index) => {
+              subscriptions.push(
+                makeSubscription(
+                  order,
+                  item,
+                  activationDate,
+                  crypto.randomUUID()
+                )
+              );
+            });
+          } catch (error) {
+            return json({
+              error: error.message || "Durée d'abonnement invalide."
+            }, 400);
+          }
+
+          const statements = [
             env.DB.prepare(`
               UPDATE orders
               SET activation_status = 'activated',
@@ -398,11 +639,20 @@ export default {
               INSERT INTO order_history (order_id, action)
               VALUES (?, ?)
             `).bind(orderId, "Abonnement activé")
-          ]);
+          ];
+
+          subscriptions.forEach(subscription => {
+            statements.push(
+              subscriptionInsert(env, subscription)
+            );
+          });
+
+          await env.DB.batch(statements);
 
           return json({
             success: true,
-            message: "Abonnement activé."
+            message: "Abonnement activé et fiches créées.",
+            subscriptionsCreated: subscriptions.length
           });
         }
 
@@ -439,7 +689,6 @@ export default {
           ORDER BY created_at DESC
         `).bind(orderId).all();
 
-        // Conversion created_at vers createdAt pour l'interface
         const history = (result.results || []).map(row => ({
           action: row.action,
           createdAt: row.created_at
@@ -458,8 +707,11 @@ export default {
       }
     }
 
-    // Consultation des commandes administrateur
-    if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+    // Consultation des abonnements
+    if (
+      url.pathname === "/api/admin/subscriptions" &&
+      request.method === "GET"
+    ) {
       if (!(await requireAdmin(request, env))) {
         return json({ error: "Accès non autorisé." }, 401);
       }
@@ -467,61 +719,66 @@ export default {
       try {
         await ensureOrdersTable(env);
 
+        // Récupération des anciennes activations
+        await migrateActivatedOrders(env);
+
         const result = await env.DB.prepare(`
           SELECT
             id,
+            order_id,
+            service_id,
+            service_name,
+            duration,
             first_name,
             last_name,
             whatsapp,
-            items_json,
-            total_xaf,
-            status,
-            payment_status,
-            activation_status,
+            activation_date,
+            expiration_date,
+            price_xaf,
+            reminder_sent_at,
             created_at
-          FROM orders
-          ORDER BY created_at DESC
-          LIMIT 100
+          FROM subscriptions
+          ORDER BY expiration_date ASC
         `).all();
 
-        const orders = (result.results || []).map(order => {
-          let items = [];
+        const now = Date.now();
+        const sevenDays = 7 * 24 * 60 * 60 * 1000;
 
-          try {
-            items = JSON.parse(order.items_json || "[]");
-          } catch {
-            items = [];
+        const subscriptions = (result.results || []).map(row => {
+          const expiration = new Date(
+            String(row.expiration_date).replace(" ", "T") + "Z"
+          ).getTime();
+
+          const difference = expiration - now;
+
+          let status = "active";
+
+          if (difference <= 0) {
+            status = "expired";
+          } else if (difference <= sevenDays) {
+            status = "expiring";
           }
 
           return {
-            id: order.id,
-            firstName: order.first_name,
-            lastName: order.last_name,
-            whatsapp: order.whatsapp,
-            items,
-            total: order.total_xaf,
-            status: order.status,
-            paymentStatus: order.payment_status || "pending",
-            activationStatus: order.activation_status || "pending",
-            createdAt: order.created_at
+            id: row.id,
+            orderId: row.order_id,
+            serviceId: row.service_id,
+            serviceName: row.service_name,
+            duration: row.duration,
+            firstName: row.first_name,
+            lastName: row.last_name,
+            whatsapp: row.whatsapp,
+            activationDate: row.activation_date,
+            expirationDate: row.expiration_date,
+            price: row.price_xaf,
+            status,
+            reminderSentAt: row.reminder_sent_at,
+            createdAt: row.created_at
           };
         });
 
-        return json({ success: true, orders });
-
-      } catch (error) {
-        return json(
-          { error: "Impossible de récupérer les commandes." },
-          500
-        );
-      }
-    }
-
-    // Vérification du Worker
-    if (url.pathname === "/api/health") {
-      return json({ status: "ok" });
-    }
-
-    return env.ASSETS.fetch(request);
-  }
-};
+        return json({
+          success: true,
+          subscriptions,
+          stats: {
+            total: subscriptions.le
