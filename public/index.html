@@ -199,7 +199,7 @@ function offerPrice(offer,duration){return Number(offer?.prices?.[duration]||0);
 function money(value){return Number(value||0).toLocaleString("fr-FR")+" FCFA";}
 function cartTotal(){return cart.reduce((sum,item)=>sum+offerPrice(offers.find(o=>o.id===item.offerId),item.duration),0);}
 function renderCatalog(){
- document.getElementById("catalog").innerHTML=services.map(s=>{const available=offersFor(s.id).flatMap(o=>durations.map(d=>offerPrice(o,d))).filter(p=>p>0);const label=available.length?"Dès "+money(Math.min(...available)):"Tarifs à définir";return `
+ document.getElementById("catalog").innerHTML=services.filter(s=>offersFor(s.id).some(o=>durations.some(d=>offerPrice(o,d)>0))).map(s=>{const available=offersFor(s.id).flatMap(o=>durations.map(d=>offerPrice(o,d))).filter(p=>p>0);const label="Dès "+money(Math.min(...available));return `
  <article class="service"><div class="service-top"><div class="service-icon">${s.logo}</div><span class="service-type">${s.type}</span></div><h3>${s.name}</h3><p>${s.description}</p><div class="service-bottom"><span class="price">${label}</span><button class="open-service" onclick="openService('${s.id}')">Découvrir</button></div></article>`;}).join("");
 }
 function openService(id){
