@@ -446,7 +446,7 @@ async function migrateActivatedOrders(env) {
       SELECT created_at
       FROM order_history
       WHERE order_id = ?
-        AND action = 'Abonnement activé'
+        AND (action LIKE 'Abonnement activé%' OR action = 'Tous les abonnements activés')
       ORDER BY created_at ASC
       LIMIT 1
     `).bind(order.id).first();
