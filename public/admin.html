@@ -178,7 +178,7 @@ label{font-size:13px;color:#ccc}
       <button id="financeTab" type="button">Finances</button>
       <button id="customersTab" type="button">Clients</button>
       <button id="paymentsTab" type="button">Paiements</button>
-      <button id="pricesTab" type="button">Tarifs</button>
+      <button id="pricesTab" type="button">Offres</button>
       <button id="settingsTab" type="button">Paramètres</button>
     </nav>
 
@@ -273,8 +273,26 @@ label{font-size:13px;color:#ccc}
     </section>
 
     <section id="pricesSection" class="hidden">
-      <div class="topline"><div><h1>Tarifs des abonnements</h1><p>Définissez et modifiez les prix de chaque service et de chaque durée.</p></div><button id="refreshPricesBtn" class="secondary" type="button">Actualiser</button></div>
-      <div class="finance-panel"><div id="pricesGrid" class="prices-grid"></div><div id="pricesError" class="finance-error"></div><button id="savePricesBtn" type="button">Enregistrer les tarifs</button><p class="reminder-note">Un tarif à 0 FCFA reste désactivé dans la boutique. Les nouveaux prix s’appliquent aux nouvelles commandes uniquement.</p></div>
+      <div class="topline"><div><h1>Gestion des offres</h1><p>Crée plusieurs formules par service et définis leurs prix et descriptions.</p></div><button id="refreshPricesBtn" class="secondary" type="button">Actualiser</button></div>
+      <div class="finance-panel">
+        <h2>Ajouter une formule</h2>
+        <div class="form-grid">
+          <label>Service<select id="newOfferService"><option value="netflix">Netflix</option><option value="disney">Disney+</option><option value="youtube">YouTube Premium</option><option value="spotify">Spotify</option><option value="apple">Apple Music</option><option value="canva">Canva Pro</option><option value="prime">Prime Video</option></select></label>
+          <label>Nom de la formule<input id="newOfferName" maxlength="80" placeholder="Ex. Compte individuel"></label>
+        </div>
+        <label>Description<textarea id="newOfferDescription" maxlength="500" rows="2" placeholder="Décris ce que le client obtient avec cette formule."></textarea></label>
+        <div class="prices-grid" id="newOfferPrices">
+          <div class="price-service"><h3>1 mois</h3><input type="number" min="0" step="1" id="newPrice1" placeholder="Prix en FCFA"></div>
+          <div class="price-service"><h3>3 mois</h3><input type="number" min="0" step="1" id="newPrice3" placeholder="Prix en FCFA"></div>
+          <div class="price-service"><h3>12 mois</h3><input type="number" min="0" step="1" id="newPrice12" placeholder="Prix en FCFA"></div>
+        </div>
+        <button id="createOfferBtn" type="button">Ajouter cette formule</button>
+        <p class="reminder-note">Un prix à 0 FCFA rend uniquement cette durée indisponible dans la boutique.</p>
+      </div>
+      <div class="section-title"><h2>Formules existantes</h2></div>
+      <div id="pricesGrid" class="offer-list"></div>
+      <div id="pricesError" class="finance-error"></div>
+      <button id="savePricesBtn" type="button">Enregistrer les modifications</button>
     </section>
 
     <section id="settingsSection" class="hidden">
@@ -663,26 +681,51 @@ async function deleteFinanceEntry(id){
 
 const priceServices=[["netflix","Netflix"],["disney","Disney+"],["youtube","YouTube Premium"],["spotify","Spotify"],["apple","Apple Music"],["canva","Canva Pro"],["prime","Prime Video"]];
 const priceDurations=["1 mois","3 mois","12 mois"];
+let adminOffers=[];
+function makeOfferId(){return "offer-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);}
 async function loadPrices(){
- const error=document.getElementById("pricesError");error.textContent="";
- const grid=document.getElementById("pricesGrid");grid.textContent="Chargement...";
+ const error=document.getElementById("pricesError"),grid=document.getElementById("pricesGrid");error.textContent="";grid.textContent="Chargement...";
  try{
-  const response=await fetch("/api/admin/prices");if(response.status===401){showLogin();return;}
+  const response=await fetch("/api/admin/offers");if(response.status===401){showLogin();return;}
   const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");
-  const values=new Map((data.prices||[]).map(p=>[p.serviceId+"|"+p.duration,p.price]));grid.replaceChildren();
-  priceServices.forEach(([id,name])=>{const card=document.createElement("div");card.className="price-service";const title=document.createElement("h3");title.textContent=name;card.appendChild(title);
-   priceDurations.forEach((duration,index)=>{const row=document.createElement("div");row.className="price-row";const label=document.createElement("label");label.textContent=duration;label.htmlFor="price-"+id+"-"+index;const input=document.createElement("input");input.type="number";input.min="0";input.step="1";input.id=label.htmlFor;input.dataset.service=id;input.dataset.duration=duration;input.value=values.get(id+"|"+duration)??0;row.append(label,input);card.appendChild(row);});grid.appendChild(card);});
+  adminOffers=Array.isArray(data.offers)?data.offers:[];
+  grid.replaceChildren();
+  adminOffers.forEach((offer,index)=>{
+   const card=document.createElement("div");card.className="price-service";card.style.marginBottom="14px";
+   const heading=document.createElement("div");heading.className="topline";
+   const title=document.createElement("h3");title.textContent=priceServices.find(x=>x[0]===offer.serviceId)?.[1]||offer.serviceId;
+   const status=document.createElement("label");const active=document.createElement("input");active.type="checkbox";active.checked=offer.active;active.dataset.field="active";active.dataset.index=index;status.append(active,document.createTextNode(" Visible dans la boutique"));heading.append(title,status);card.append(heading);
+   const name=document.createElement("input");name.value=offer.name;name.maxLength=80;name.placeholder="Nom de la formule";name.dataset.field="name";name.dataset.index=index;card.append(name);
+   const desc=document.createElement("textarea");desc.value=offer.description||"";desc.maxLength=500;desc.rows=2;desc.placeholder="Description";desc.dataset.field="description";desc.dataset.index=index;card.append(desc);
+   const prices=document.createElement("div");prices.className="prices-grid";
+   priceDurations.forEach((duration,i)=>{const box=document.createElement("div");box.className="price-row";const label=document.createElement("label");label.textContent=duration;const input=document.createElement("input");input.type="number";input.min="0";input.step="1";input.value=offer.prices?.[duration]??0;input.dataset.field="price";input.dataset.duration=duration;input.dataset.index=index;box.append(label,input);prices.append(box);});
+   card.append(prices);grid.append(card);
+  });
  }catch(e){grid.replaceChildren();error.textContent=e.message||"Erreur de chargement.";}
 }
 async function savePrices(){
- const error=document.getElementById("pricesError");error.textContent="";const button=document.getElementById("savePricesBtn");button.disabled=true;
+ const error=document.getElementById("pricesError"),button=document.getElementById("savePricesBtn");error.textContent="";button.disabled=true;
  try{
-  const prices=Array.from(document.querySelectorAll("#pricesGrid input")).map(input=>({serviceId:input.dataset.service,duration:input.dataset.duration,price:Number(input.value)}));
-  if(prices.length!==21||prices.some(p=>!Number.isSafeInteger(p.price)||p.price<0))throw new Error("Les 21 montants doivent être des nombres entiers positifs ou zéro.");
-  const response=await fetch("/api/admin/prices",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({prices})});const data=await response.json();
+  const offers=adminOffers.map((offer,index)=>{
+   const value=field=>document.querySelector('[data-index="'+index+'"][data-field="'+field+'"]');
+   return {...offer,name:value("name").value.trim(),description:value("description").value.trim(),active:value("active").checked,prices:Object.fromEntries(priceDurations.map(d=>[d,Number(document.querySelector('[data-index="'+index+'"][data-field="price"][data-duration="'+d+'"]').value)]))};
+  });
+  if(offers.some(o=>!o.name||Object.values(o.prices).some(p=>!Number.isSafeInteger(p)||p<0)))throw new Error("Vérifie les noms et les prix : ils doivent être valides.");
+  const response=await fetch("/api/admin/offers",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({offers})});const data=await response.json();
   if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");
-  await loadPrices();error.textContent="Tarifs enregistrés avec succès.";
+  await loadPrices();error.textContent="Formules enregistrées avec succès.";
  }catch(e){error.textContent=e.message||"Erreur d’enregistrement.";}finally{button.disabled=false;}
+}
+async function createOffer(){
+ const error=document.getElementById("pricesError");error.textContent="";
+ const serviceId=document.getElementById("newOfferService").value,name=document.getElementById("newOfferName").value.trim(),description=document.getElementById("newOfferDescription").value.trim();
+ const prices={"1 mois":Number(document.getElementById("newPrice1").value||0),"3 mois":Number(document.getElementById("newPrice3").value||0),"12 mois":Number(document.getElementById("newPrice12").value||0)};
+ if(!name){error.textContent="Donne un nom à cette formule.";return;}
+ if(Object.values(prices).some(p=>!Number.isSafeInteger(p)||p<0)){error.textContent="Les prix doivent être des nombres entiers positifs ou zéro.";return;}
+ adminOffers.push({id:makeOfferId(),serviceId,name,description,active:true,prices});
+ await savePrices();
+ document.getElementById("newOfferName").value="";document.getElementById("newOfferDescription").value="";
+ ["newPrice1","newPrice3","newPrice12"].forEach(id=>document.getElementById(id).value="");
 }
 function showSection(name){
   const sections=["orders","subscriptions","finance","customers","payments","prices","settings"];
@@ -708,6 +751,7 @@ document.getElementById("refreshSettingsBtn").addEventListener("click",loadSetti
 document.getElementById("saveSettingsBtn").addEventListener("click",saveSettings);
 document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices);
 document.getElementById("savePricesBtn").addEventListener("click",savePrices);
+document.getElementById("createOfferBtn").addEventListener("click",createOffer);
 document.getElementById("refreshCustomersBtn").addEventListener("click",loadCustomers);
 document.getElementById("refreshPaymentsBtn").addEventListener("click",loadPayments);
 document.getElementById("refreshFinanceBtn").addEventListener("click",loadFinance);
