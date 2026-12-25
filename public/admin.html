@@ -135,12 +135,12 @@ label{font-size:13px;color:#ccc}
 .finance-entry small{display:block;color:#999;margin-top:5px}
 .finance-entry strong{color:#fff}
 .finance-delete{background:#292929;border:1px solid #555;padding:9px 12px;flex-shrink:0}
-.finance-error{color:#ff7777;font-size:12px;margin:8px 0}
+.finance-error{color:#ff7777;font-size:12px;margin:8px 0}.feedback-success{color:#36c982!important}.feedback-error{color:#ff7777!important}.feedback-warning{color:#ffbd55!important}
 @media(max-width:650px){.finance-stats,.finance-grid{grid-template-columns:1fr}.finance-entry{align-items:flex-start}}
 
 
 /* STOCK DES COMPTES SOURCES ET PROFILS */
-.stock-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stock-stat,.stock-account{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);border-radius:11px;padding:16px}.stock-stat small{color:var(--muted);font-size:11px}.stock-stat strong{display:block;font-size:24px;margin-top:8px}.stock-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stock-create label,.stock-account label{display:block;color:#bbb;font-size:12px}.stock-create input,.stock-create select,.stock-account input{width:100%;padding:12px;margin:6px 0 12px;background:#080808;border:1px solid #333;border-radius:8px;color:white}.stock-create button{grid-column:1/-1}.stock-account{margin:13px 0}.stock-account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.stock-account-head h3{margin:0 0 6px}.stock-account-head p{margin:0;font-size:12px}.stock-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}.stock-profile{background:#1b1b1b;border:1px solid #303030;border-radius:9px;padding:12px}.stock-profile p{font-size:12px;margin:7px 0}.stock-profile input{padding:9px;margin:5px 0 9px}.stock-profile button{padding:9px 11px;font-size:12px;margin:4px 4px 0 0}.stock-credentials{margin-top:12px;padding:11px;background:#090909;border:1px solid #292929;border-radius:8px;font-size:12px;overflow-wrap:anywhere}.stock-error{color:#ff7777;font-size:12px;margin:10px 0}@media(max-width:650px){.stock-stats,.stock-create{grid-template-columns:1fr}}
+.stock-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stock-stat,.stock-account{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);border-radius:11px;padding:16px}.stock-stat small{color:var(--muted);font-size:11px}.stock-stat strong{display:block;font-size:24px;margin-top:8px}.stock-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stock-create label,.stock-account label{display:block;color:#bbb;font-size:12px}.stock-create input,.stock-create select,.stock-account input{width:100%;padding:12px;margin:6px 0 12px;background:#080808;border:1px solid #333;border-radius:8px;color:white}.stock-create button{grid-column:1/-1}.stock-account{margin:13px 0}.stock-account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.stock-account-head h3{margin:0 0 6px}.stock-account-head p{margin:0;font-size:12px}.stock-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}.stock-profile{background:#1b1b1b;border:1px solid #303030;border-radius:9px;padding:12px}.stock-profile p{font-size:12px;margin:7px 0}.stock-profile input{padding:9px;margin:5px 0 9px}.stock-profile button{padding:9px 11px;font-size:12px;margin:4px 4px 0 0}.stock-credentials{margin-top:12px;padding:11px;background:#090909;border:1px solid #292929;border-radius:8px;font-size:12px;overflow-wrap:anywhere}.stock-error{color:#ff7777;font-size:12px;margin:10px 0}.feedback-success{color:#36c982!important}.feedback-error{color:#ff7777!important}.feedback-warning{color:#ffbd55!important}@media(max-width:650px){.stock-stats,.stock-create{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -643,7 +643,7 @@ async function loadPayments(){
 }
 
 async function loadSettings(){const error=document.getElementById("settingsError");error.textContent="";try{const response=await fetch("/api/admin/settings");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness||"";}catch(e){error.textContent=e.message||"Chargement impossible.";}}
-async function saveSettings(){const error=document.getElementById("settingsError");error.textContent="";const button=document.getElementById("saveSettingsBtn");button.disabled=true;try{const response=await fetch("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsappBusiness:document.getElementById("whatsappBusinessInput").value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness;error.textContent="Numéro WhatsApp enregistré.";}catch(e){error.textContent=e.message||"Enregistrement impossible.";}finally{button.disabled=false;}}
+async function saveSettings(){const error=document.getElementById("settingsError");error.textContent="";const button=document.getElementById("saveSettingsBtn");button.disabled=true;try{const response=await fetch("/api/admin/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsappBusiness:document.getElementById("whatsappBusinessInput").value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");document.getElementById("whatsappBusinessInput").value=data.whatsappBusiness;setFeedback(error,"Numéro WhatsApp enregistré.","success");}catch(e){error.textContent=e.message||"Enregistrement impossible.";}finally{button.disabled=false;}}
 
 function setFinanceDates(){
   const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
@@ -691,7 +691,7 @@ async function saveFinance(form,type){
     const response=await fetch("/api/admin/finance/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json();
     if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");
-    form.reset();setFinanceDates();await loadFinance();
+    form.reset();setFinanceDates();await loadFinance();setFeedback(error,"Opération financière enregistrée.","success");
   }catch(e){error.textContent=e.message||"Erreur d'enregistrement.";}
   finally{button.disabled=false;}
 }
@@ -737,9 +737,10 @@ async function updateServiceVisibility(serviceId,enabled){
   const response=await fetch("/api/admin/service-visibility",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviceId,enabled})});
   const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Modification impossible.");
   const item=serviceVisibility.find(x=>x.serviceId===serviceId);if(item)item.enabled=enabled;
-  renderServiceVisibility();error.textContent=data.message||"Disponibilité mise à jour.";
+  renderServiceVisibility();setFeedback(error,data.message||"Disponibilité mise à jour.","success");
  }catch(e){error.textContent=e.message||"Erreur de modification.";await loadServiceVisibility();}
 }
+function setFeedback(element,message,type="error"){element.textContent=message||"";element.classList.remove("feedback-success","feedback-error","feedback-warning");if(message)element.classList.add("feedback-"+type);}
 function makeOfferId(){return "offer-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);}
 async function loadPrices(){
  const error=document.getElementById("pricesError"),grid=document.getElementById("pricesGrid");error.textContent="";grid.textContent="Chargement...";
@@ -772,8 +773,8 @@ async function savePrices(){
   if(offers.some(o=>!o.name||Object.values(o.prices).some(p=>!Number.isSafeInteger(p)||p<0)))throw new Error("Vérifie les noms et les prix : ils doivent être valides.");
   const response=await fetch("/api/admin/offers",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({offers})});const data=await response.json();
   if(!response.ok||!data.success)throw new Error(data.error||"Enregistrement impossible.");
-  await loadPrices();error.textContent="Formules enregistrées avec succès.";
- }catch(e){error.textContent=e.message||"Erreur d’enregistrement.";}finally{button.disabled=false;}
+  await loadPrices();setFeedback(error,"Formules enregistrées avec succès.","success");
+ }catch(e){setFeedback(error,e.message||"Erreur d’enregistrement.","error");}finally{button.disabled=false;}
 }
 async function createOffer(){
  const error=document.getElementById("pricesError");error.textContent="";
@@ -788,7 +789,7 @@ async function createOffer(){
   const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Création impossible.");
   document.getElementById("newOfferName").value="";document.getElementById("newOfferDescription").value="";
   ["newPrice1","newPrice3","newPrice12"].forEach(id=>document.getElementById(id).value="");
-  await loadPrices();error.textContent="Nouvelle formule ajoutée.";
+  await loadPrices();setFeedback(error,"Nouvelle formule ajoutée.","success");
  }catch(e){error.textContent=e.message||"Création impossible.";}finally{button.disabled=false;}
 }
 
@@ -820,7 +821,7 @@ function renderStock(data){
   });
 }
 async function loadStock(){const error=document.getElementById("stockError");error.textContent="";try{const response=await fetch("/api/admin/stock");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement du stock impossible.");renderStock(data);}catch(e){error.textContent=e.message||"Erreur de chargement du stock.";}}
-async function stockAction(payload,successMessage){const error=document.getElementById("stockError");error.textContent="";try{const response=await fetch("/api/admin/stock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Opération impossible.");await loadStock();if(successMessage)error.textContent=successMessage;return true;}catch(e){error.textContent=e.message||"Opération impossible.";return false;}}
+async function stockAction(payload,successMessage){const error=document.getElementById("stockError");setFeedback(error,"");try{const response=await fetch("/api/admin/stock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Opération impossible.");await loadStock();if(successMessage)setFeedback(error,successMessage,"success");return true;}catch(e){setFeedback(error,e.message||"Opération impossible.","error");return false;}}
 async function rentStockProfile(profileId,details){await stockAction({action:"rent",profileId,...details},"Profil attribué au client.");}
 async function releaseStockProfile(profileId){if(!window.confirm("Terminer cette location et rendre le profil disponible ?"))return;await stockAction({action:"release",profileId},"Profil de nouveau disponible.");}
 async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce compte source et ses profils ? Cette action est possible uniquement si aucun profil n'est loué."))return;await stockAction({action:"delete_account",accountId},"Compte source supprimé.");}
