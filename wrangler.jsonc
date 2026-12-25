@@ -1,0 +1,16 @@
+{
+  "name": "stream242",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stream242-db",
+      "database_id": "8c5432a4-5417-4475-8803-afeb0eb8e194"
+    }
+  ]
+}
