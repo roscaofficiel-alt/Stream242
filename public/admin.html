@@ -966,19 +966,23 @@ function renderStock(data){
       const profiles=document.createElement("div");profiles.className="stock-profiles";
       account.profiles.forEach(profile=>{
         const box=document.createElement("article");box.className="stock-profile stock-profile-detail";
-        addText(box,"strong",profile.profileLabel);
-        const badge=document.createElement("span");badge.className="status "+(profile.status==="rented"?"status-wait":"status-good");badge.textContent=profile.status==="rented"?"Loué":"Disponible";box.append(badge);
+        const toggle=document.createElement("button");toggle.type="button";toggle.className="stock-account-choice";toggle.style.margin="0";toggle.style.padding="9px 0";toggle.style.border="0";toggle.style.background="transparent";
+        const profileName=document.createElement("strong");profileName.textContent=profile.profileLabel;
+        const badge=document.createElement("span");badge.className="status "+(profile.status==="rented"?"status-wait":"status-good");badge.textContent=profile.status==="rented"?"Loué":"Disponible";
+        toggle.append(profileName,badge);box.append(toggle);
+        const detailPanel=document.createElement("div");detailPanel.className="hidden";
+        toggle.addEventListener("click",()=>detailPanel.classList.toggle("hidden"));
         if(profile.status==="rented"){
-          addText(box,"p","Client : "+profile.customerName);addText(box,"p","WhatsApp : "+profile.customerWhatsapp);
-          addText(box,"p","Début : "+stockDate(profile.rentalStart));addText(box,"p","Fin : "+stockDate(profile.rentalEnd));
-          const release=document.createElement("button");release.type="button";release.className="secondary";release.textContent="Terminer la location";release.addEventListener("click",()=>releaseStockProfile(profile.id));box.append(release);
+          addText(detailPanel,"p","Client : "+profile.customerName);addText(detailPanel,"p","WhatsApp : "+profile.customerWhatsapp);
+          addText(detailPanel,"p","Début : "+stockDate(profile.rentalStart));addText(detailPanel,"p","Fin : "+stockDate(profile.rentalEnd));
+          const release=document.createElement("button");release.type="button";release.className="secondary";release.textContent="Terminer la location";release.addEventListener("click",()=>releaseStockProfile(profile.id));detailPanel.append(release);
         }else{
-          addText(box,"span","Ce profil peut être attribué à une commande.","profile-open");
+          addText(detailPanel,"span","Ce profil peut être attribué à une commande.","profile-open");
           const form=document.createElement("form");
           [["Nom du client","customerName","text"],["WhatsApp","customerWhatsapp","tel"],["Début","rentalStart","date"],["Fin","rentalEnd","date"]].forEach(([label,name,type])=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.required=true;if(type==="date")input.value=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});wrap.append(input);form.append(wrap);});
-          const rent=document.createElement("button");rent.type="submit";rent.textContent="Louer ce profil";form.append(rent);form.addEventListener("submit",event=>{event.preventDefault();rentStockProfile(profile.id,Object.fromEntries(new FormData(form).entries()));});box.append(form);
+          const rent=document.createElement("button");rent.type="submit";rent.textContent="Louer ce profil";form.append(rent);form.addEventListener("submit",event=>{event.preventDefault();rentStockProfile(profile.id,Object.fromEntries(new FormData(form).entries()));});detailPanel.append(form);
         }
-        profiles.append(box);
+        box.append(detailPanel);profiles.append(box);
       });
       detail.append(profiles);return;
     }
