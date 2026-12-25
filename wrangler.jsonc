@@ -1,7 +1,9 @@
+
 {
   "name": "stream242",
   "main": "worker.js",
   "compatibility_date": "2026-12-17",
+  "keep_vars": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
@@ -14,3 +16,4 @@
     }
   ]
 }
+
