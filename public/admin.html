@@ -138,6 +138,10 @@ label{font-size:13px;color:#ccc}
 .finance-error{color:#ff7777;font-size:12px;margin:8px 0}
 @media(max-width:650px){.finance-stats,.finance-grid{grid-template-columns:1fr}.finance-entry{align-items:flex-start}}
 
+
+/* STOCK DES COMPTES SOURCES ET PROFILS */
+.stock-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stock-stat,.stock-account{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);border-radius:11px;padding:16px}.stock-stat small{color:var(--muted);font-size:11px}.stock-stat strong{display:block;font-size:24px;margin-top:8px}.stock-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stock-create label,.stock-account label{display:block;color:#bbb;font-size:12px}.stock-create input,.stock-create select,.stock-account input{width:100%;padding:12px;margin:6px 0 12px;background:#080808;border:1px solid #333;border-radius:8px;color:white}.stock-create button{grid-column:1/-1}.stock-account{margin:13px 0}.stock-account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.stock-account-head h3{margin:0 0 6px}.stock-account-head p{margin:0;font-size:12px}.stock-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}.stock-profile{background:#1b1b1b;border:1px solid #303030;border-radius:9px;padding:12px}.stock-profile p{font-size:12px;margin:7px 0}.stock-profile input{padding:9px;margin:5px 0 9px}.stock-profile button{padding:9px 11px;font-size:12px;margin:4px 4px 0 0}.stock-credentials{margin-top:12px;padding:11px;background:#090909;border:1px solid #292929;border-radius:8px;font-size:12px;overflow-wrap:anywhere}.stock-error{color:#ff7777;font-size:12px;margin:10px 0}@media(max-width:650px){.stock-stats,.stock-create{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -175,6 +179,7 @@ label{font-size:13px;color:#ccc}
     <nav class="nav-sections">
       <button id="ordersTab" class="active" type="button">Commandes</button>
       <button id="subscriptionsTab" type="button">Abonnements</button>
+      <button id="stockTab" type="button">Stock</button>
       <button id="financeTab" type="button">Finances</button>
       <button id="customersTab" type="button">Clients</button>
       <button id="paymentsTab" type="button">Paiements</button>
@@ -253,6 +258,20 @@ label{font-size:13px;color:#ccc}
       </p>
     </section>
 
+    <section id="stockSection" class="hidden">
+      <div class="topline"><div><h1>Stock des profils</h1><p>Comptes sources STREAM242 et profils disponibles à la location.</p></div><button id="refreshStockBtn" class="secondary" type="button">Actualiser</button></div>
+      <div class="stock-stats"><div class="stock-stat"><small>COMPTES SOURCES</small><strong id="stockAccountsCount">0</strong></div><div class="stock-stat"><small>PROFILS DISPONIBLES</small><strong id="stockAvailableCount">0</strong></div><div class="stock-stat"><small>PROFILS LOUÉS</small><strong id="stockRentedCount">0</strong></div></div>
+      <div class="finance-panel"><h2>Ajouter un compte source</h2><form id="stockCreateForm" class="stock-create">
+        <label>Service<select name="serviceId" required><option value="netflix">Netflix</option><option value="disney">Disney+</option><option value="youtube">YouTube Premium</option><option value="spotify">Spotify</option><option value="apple">Apple Music</option><option value="canva">Canva Pro</option><option value="prime">Prime Video</option></select></label>
+        <label>Nom du compte<input name="accountLabel" required maxlength="100" placeholder="Ex. Netflix principal"></label>
+        <label>Identifiant / e-mail<input name="login" required maxlength="180" placeholder="Identifiant du compte"></label>
+        <label>Mot de passe<input name="password" type="password" required maxlength="180" placeholder="Mot de passe du compte"></label>
+        <label>Nombre de profils<input name="profileCount" type="number" min="1" max="20" step="1" value="4" required></label>
+        <label>Notes (facultatif)<input name="notes" maxlength="300" placeholder="Informations utiles"></label>
+        <button type="submit">Enregistrer le compte et ses profils</button></form>
+        <div id="stockError" class="stock-error"></div><p class="reminder-note">Le compte source reste ta propriété. Chaque profil est une place louable séparément ; terminer une location ne supprime jamais le compte.</p></div>
+      <div class="section-title"><h2>Comptes et profils</h2></div><div id="stockList"></div>
+    </section>
     <section id="customersSection" class="hidden">
       <div class="topline"><div><h1>Clients</h1><p>Fiches clients et activité</p></div><button id="refreshCustomersBtn" class="secondary">Actualiser</button></div>
       <div class="finance-stats">
@@ -732,13 +751,49 @@ async function createOffer(){
   await loadPrices();error.textContent="Nouvelle formule ajoutée.";
  }catch(e){error.textContent=e.message||"Création impossible.";}finally{button.disabled=false;}
 }
+
+const stockServices={netflix:"Netflix",disney:"Disney+",youtube:"YouTube Premium",spotify:"Spotify",apple:"Apple Music",canva:"Canva Pro",prime:"Prime Video"};
+function stockDate(value){return value?new Date(value+"T00:00:00").toLocaleDateString("fr-FR",{timeZone:"Africa/Brazzaville"}):"—";}
+function renderStock(data){
+  document.getElementById("stockAccountsCount").textContent=(data.accounts||[]).length;
+  document.getElementById("stockAvailableCount").textContent=data.stats?.available||0;
+  document.getElementById("stockRentedCount").textContent=data.stats?.rented||0;
+  const list=document.getElementById("stockList");list.replaceChildren();
+  if(!(data.accounts||[]).length){addText(list,"div","Aucun compte source enregistré pour le moment.","empty");return;}
+  data.accounts.forEach(account=>{
+    const card=document.createElement("article");card.className="stock-account";
+    const head=document.createElement("div");head.className="stock-account-head";const identity=document.createElement("div");
+    addText(identity,"h3",(stockServices[account.serviceId]||account.serviceId)+" — "+account.accountLabel);addText(identity,"p",account.profiles.length+" profil(s) · Ajouté le "+formatDate(account.createdAt));
+    const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Supprimer le compte";del.disabled=account.profiles.some(p=>p.status==="rented");del.addEventListener("click",()=>deleteStockAccount(account.id));head.append(identity,del);card.append(head);
+    const credentials=document.createElement("div");credentials.className="stock-credentials";addText(credentials,"div","Identifiant : "+account.login);addText(credentials,"div","Mot de passe : "+account.password);if(account.notes)addText(credentials,"div","Notes : "+account.notes);card.append(credentials);
+    const profiles=document.createElement("div");profiles.className="stock-profiles";
+    account.profiles.forEach(profile=>{
+      const box=document.createElement("div");box.className="stock-profile";addText(box,"strong",profile.profileLabel);
+      const badge=document.createElement("span");badge.className="status "+(profile.status==="rented"?"status-wait":"status-good");badge.textContent=profile.status==="rented"?"Loué":"Disponible";box.append(badge);
+      if(profile.status==="rented"){addText(box,"p","Client : "+profile.customerName);addText(box,"p","WhatsApp : "+profile.customerWhatsapp);addText(box,"p","Du "+stockDate(profile.rentalStart)+" au "+stockDate(profile.rentalEnd));const release=document.createElement("button");release.type="button";release.className="secondary";release.textContent="Terminer la location";release.addEventListener("click",()=>releaseStockProfile(profile.id));box.append(release);}
+      else{
+        const form=document.createElement("form");
+        [["Nom du client","customerName","text"],["WhatsApp","customerWhatsapp","tel"],["Début","rentalStart","date"],["Fin","rentalEnd","date"]].forEach(([label,name,type])=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.required=true;if(type==="date")input.value=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});wrap.append(input);form.append(wrap);});
+        const rent=document.createElement("button");rent.type="submit";rent.textContent="Louer ce profil";form.append(rent);form.addEventListener("submit",event=>{event.preventDefault();rentStockProfile(profile.id,Object.fromEntries(new FormData(form).entries()));});box.append(form);
+      }profiles.append(box);
+    });card.append(profiles);list.append(card);
+  });
+}
+async function loadStock(){const error=document.getElementById("stockError");error.textContent="";try{const response=await fetch("/api/admin/stock");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement du stock impossible.");renderStock(data);}catch(e){error.textContent=e.message||"Erreur de chargement du stock.";}}
+async function stockAction(payload,successMessage){const error=document.getElementById("stockError");error.textContent="";try{const response=await fetch("/api/admin/stock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Opération impossible.");await loadStock();if(successMessage)error.textContent=successMessage;return true;}catch(e){error.textContent=e.message||"Opération impossible.";return false;}}
+async function rentStockProfile(profileId,details){await stockAction({action:"rent",profileId,...details},"Profil attribué au client.");}
+async function releaseStockProfile(profileId){if(!window.confirm("Terminer cette location et rendre le profil disponible ?"))return;await stockAction({action:"release",profileId},"Profil de nouveau disponible.");}
+async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce compte source et ses profils ? Cette action est possible uniquement si aucun profil n'est loué."))return;await stockAction({action:"delete_account",accountId},"Compte source supprimé.");}
+async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
+
 function showSection(name){
-  const sections=["orders","subscriptions","finance","customers","payments","prices","settings"];
+  const sections=["orders","subscriptions","stock","finance","customers","payments","prices","settings"];
   sections.forEach(section=>{
     document.getElementById(section+"Section").classList.toggle("hidden",section!==name);
     document.getElementById(section+"Tab").classList.toggle("active",section===name);
   });
   if(name==="subscriptions")loadSubscriptions();
+  if(name==="stock")loadStock();
   if(name==="finance")loadFinance();
   if(name==="customers")loadCustomers();
   if(name==="payments")loadPayments();
@@ -747,6 +802,9 @@ function showSection(name){
 }
 document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
 document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
+document.getElementById("stockTab").addEventListener("click",()=>showSection("stock"));
+document.getElementById("refreshStockBtn").addEventListener("click",loadStock);
+document.getElementById("stockCreateForm").addEventListener("submit",createStockAccount);
 document.getElementById("financeTab").addEventListener("click",()=>showSection("finance"));
 document.getElementById("customersTab").addEventListener("click",()=>showSection("customers"));
 document.getElementById("paymentsTab").addEventListener("click",()=>showSection("payments"));
