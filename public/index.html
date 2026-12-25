@@ -318,6 +318,9 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   const whatsappButton=document.getElementById("whatsappOrderButton");
   whatsappButton.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(message);
   cart=[];saveCart();updateCount();
+  closeModal("checkoutOverlay");
+  document.getElementById("successOverlay").classList.add("show");
+  document.getElementById("checkoutForm").reset();
 
  }catch(err){
   error.textContent=err?.message||"Impossible d'enregistrer la commande. Vérifiez votre connexion et réessayez.";
