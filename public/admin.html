@@ -1,0 +1,262 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080808">
+<title>STREAM242 — Administration</title>
+<style>
+:root{--bg:#080808;--panel:#121212;--red:#e50914;--white:#fff;--muted:#999;--border:#292929}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif;min-height:100vh}
+header{padding:20px 5%;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:23px;font-weight:900;letter-spacing:1px}.logo span{color:var(--red)}
+.tag{font-size:11px;color:var(--muted);letter-spacing:2px;margin-top:5px}
+button{border:0;border-radius:7px;padding:12px 17px;background:var(--red);color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.secondary{background:#292929}
+main{width:92%;max-width:1100px;margin:35px auto}
+.login{max-width:410px;margin:65px auto;background:var(--panel);padding:30px;border:1px solid var(--border);border-radius:13px}
+h1{font-size:25px;margin:0 0 10px}
+p{color:var(--muted);line-height:1.5}
+input{width:100%;padding:15px;margin:8px 0 17px;background:#080808;border:1px solid #333;border-radius:7px;color:white;font-size:16px}
+label{font-size:13px;color:#ccc}
+.full{width:100%}
+.error{color:#ff6666;font-size:13px;margin-top:12px}
+.hidden{display:none!important}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:25px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-bottom:25px}
+.stat{background:var(--panel);border:1px solid var(--border);padding:20px;border-radius:10px}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:27px;margin-top:10px}
+.order{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:13px}
+.orderhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.order h3{margin:0 0 8px;font-size:17px}
+.order p{font-size:13px;margin:6px 0}
+.status{color:#ffbd55;font-size:12px;font-weight:bold}
+.items{border-top:1px solid var(--border);margin-top:13px;padding-top:12px;font-size:13px;line-height:1.8}
+.muted{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.empty{text-align:center;padding:35px;color:var(--muted);background:var(--panel);border-radius:10px}
+@media(max-width:600px){.stats{grid-template-columns:1fr}.login{margin:35px auto;padding:23px}header{padding:17px 4%}main{margin-top:25px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">STREAM<span>242</span></div>
+    <div class="tag">ESPACE ADMINISTRATION</div>
+  </div>
+  <button id="logoutBtn" class="secondary hidden">Déconnexion</button>
+</header>
+
+<main>
+  <section id="loginSection" class="login">
+    <h1>Connexion</h1>
+    <p>Accède à ton espace administrateur STREAM242.</p>
+    <form id="loginForm">
+      <label for="username">Identifiant</label>
+      <input id="username" autocomplete="username" required>
+      <label for="password">Mot de passe</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="full" id="loginBtn" type="submit">Se connecter</button>
+      <div id="loginError" class="error"></div>
+    </form>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="topline">
+      <div>
+        <h1>Tableau de bord</h1>
+        <p>Gestion des commandes STREAM242</p>
+      </div>
+      <button id="refreshBtn" class="secondary">Actualiser</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Commandes reçues</small><strong id="totalOrders">0</strong></div>
+      <div class="stat"><small>En attente</small><strong id="pendingOrders">0</strong></div>
+      <div class="stat"><small>Montant enregistré</small><strong id="totalAmount">0 FCFA</strong></div>
+    </div>
+
+    <h2>Dernières commandes</h2>
+    <div id="ordersList"></div>
+    <div id="dashboardError" class="error"></div>
+  </section>
+</main>
+
+<script>
+const loginSection = document.getElementById("loginSection");
+const dashboard = document.getElementById("dashboard");
+const logoutBtn = document.getElementById("logoutBtn");
+const ordersList = document.getElementById("ordersList");
+
+function showLogin() {
+  loginSection.classList.remove("hidden");
+  dashboard.classList.add("hidden");
+  logoutBtn.classList.add("hidden");
+}
+
+function showDashboard() {
+  loginSection.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+  logoutBtn.classList.remove("hidden");
+}
+
+function formatDate(value) {
+  if (!value) return "Date inconnue";
+  const date = new Date(value.replace(" ", "T") + "Z");
+  return Number.isNaN(date.getTime()) ? value :
+    date.toLocaleString("fr-FR");
+}
+
+function addText(parent, tag, value, className) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  if (className) element.className = className;
+  parent.appendChild(element);
+  return element;
+}
+
+function renderOrders(orders) {
+  ordersList.replaceChildren();
+
+  document.getElementById("totalOrders").textContent = orders.length;
+  document.getElementById("pendingOrders").textContent =
+    orders.filter(order => order.status === "pending").length;
+
+  const total = orders.reduce(
+    (sum, order) => sum + (Number(order.total) || 0), 0
+  );
+
+  document.getElementById("totalAmount").textContent =
+    total.toLocaleString("fr-FR") + " FCFA";
+
+  if (!orders.length) {
+    addText(ordersList, "div", "Aucune commande pour le moment.", "empty");
+    return;
+  }
+
+  orders.forEach(order => {
+    const card = document.createElement("article");
+    card.className = "order";
+
+    const head = document.createElement("div");
+    head.className = "orderhead";
+
+    const identity = document.createElement("div");
+    addText(identity, "h3",
+      `${order.firstName} ${order.lastName}`);
+    addText(identity, "p", "WhatsApp : " + order.whatsapp);
+
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = "EN ATTENTE";
+
+    head.append(identity, status);
+    card.appendChild(head);
+
+    addText(card, "p", "Commande : " + order.id, "muted");
+    addText(card, "p", "Date : " + formatDate(order.createdAt));
+
+    const itemsBox = document.createElement("div");
+    itemsBox.className = "items";
+
+    (Array.isArray(order.items) ? order.items : []).forEach(item => {
+      const name = item.name || item.id || "Service";
+      const duration = item.duration || "";
+      addText(itemsBox, "div", name + " — " + duration);
+    });
+
+    card.appendChild(itemsBox);
+    ordersList.appendChild(card);
+  });
+}
+
+async function loadOrders() {
+  const error = document.getElementById("dashboardError");
+  error.textContent = "";
+
+  try {
+    const response = await fetch("/api/admin/orders");
+    if (response.status === 401) {
+      showLogin();
+      return;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Erreur de chargement.");
+    }
+
+    renderOrders(result.orders || []);
+  } catch (err) {
+    error.textContent = err.message || "Impossible de charger les commandes.";
+  }
+}
+
+async function checkSession() {
+  try {
+    const response = await fetch("/api/admin/session");
+    const result = await response.json();
+
+    if (result.authenticated) {
+      showDashboard();
+      await loadOrders();
+    } else {
+      showLogin();
+    }
+  } catch {
+    showLogin();
+  }
+}
+
+document.getElementById("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const button = document.getElementById("loginBtn");
+  const error = document.getElementById("loginError");
+
+  button.disabled = true;
+  button.textContent = "Connexion...";
+  error.textContent = "";
+
+  try {
+    const response = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        username: document.getElementById("username").value,
+        password: document.getElementById("password").value
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Connexion refusée.");
+    }
+
+    document.getElementById("password").value = "";
+    showDashboard();
+    await loadOrders();
+
+  } catch (err) {
+    error.textContent = err.message || "Erreur de connexion.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Se connecter";
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  await fetch("/api/admin/logout", {method: "POST"});
+  showLogin();
+});
+
+document.getElementById("refreshBtn").addEventListener("click", loadOrders);
+
+checkSession();
+</script>
+</body>
+</html>
