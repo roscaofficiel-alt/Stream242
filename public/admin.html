@@ -75,6 +75,39 @@ label{font-size:13px;color:#ccc}
 .help-text{font-size:11px;color:#888;margin-top:12px}
 .empty{text-align:center;padding:35px;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:10px}
 .dashboard-error{margin:15px 0}
+
+/* GESTION DES ABONNEMENTS */
+.nav-sections{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0}
+.nav-sections button{background:#202020;border:1px solid #333;color:#bbb}
+.nav-sections button.active{background:var(--red);border-color:var(--red);color:white}
+.subscription-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 25px}
+.subscription-stat{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--border);padding:17px;border-radius:11px}
+.subscription-stat small{color:var(--muted);font-size:11px}
+.subscription-stat strong{display:block;font-size:25px;margin-top:9px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.filters button{background:#202020;border:1px solid #333;color:#bbb;padding:9px 13px;font-size:12px}
+.filters button.active{background:var(--red);border-color:var(--red);color:white}
+.subscription-card{background:linear-gradient(145deg,#151515,#101010);border:1px solid #303030;border-radius:13px;margin-bottom:14px;overflow:hidden}
+.subscription-head{padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.subscription-head h3{font-size:16px;margin:0 0 6px}
+.subscription-head p{font-size:12px;margin:0}
+.subscription-body{padding:17px 18px}
+.subscription-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.subscription-info{background:#1b1b1b;border:1px solid #303030;border-radius:8px;padding:12px}
+.subscription-info small{display:block;font-size:10px;color:#999;letter-spacing:.8px;margin-bottom:7px}
+.subscription-info strong{font-size:13px;overflow-wrap:anywhere}
+.subscription-details{margin-top:12px;padding:13px;background:#0b0b0b;border:1px solid #292929;border-radius:8px;font-size:12px;color:#bbb}
+.subscription-details p{font-size:12px;margin:7px 0}
+.subscription-details a{color:#36c982;text-decoration:none}
+.subscription-card .history-btn{margin-top:12px}
+.status-expiring{background:#352713;color:var(--yellow)}
+.status-expired{background:#3a1919;color:#ff7777}
+.status-active{background:#123123;color:var(--green)}
+.subscription-error{margin:12px 0;color:#ff7777;font-size:13px}
+.reminder-note{font-size:11px;color:#aaa;margin-top:13px;line-height:1.5}
+@media(max-width:750px){
+  .subscription-stats{grid-template-columns:1fr 1fr}
+}
 @media(max-width:650px){
   .stats{grid-template-columns:1fr}
   .login{margin:35px auto;padding:23px}
@@ -84,7 +117,7 @@ label{font-size:13px;color:#ccc}
   .orderbody{padding:14px}
 }
 @media(max-width:380px){
-  .tracking{grid-template-columns:1fr}
+  .tracking,.subscription-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -120,26 +153,81 @@ label{font-size:13px;color:#ccc}
       <button id="refreshBtn" class="secondary">Actualiser</button>
     </div>
 
-    <div class="stats">
-      <div class="stat">
-        <small>Commandes reçues</small>
-        <strong id="totalOrders">0</strong>
-      </div>
-      <div class="stat">
-        <small>En attente de paiement</small>
-        <strong id="pendingOrders">0</strong>
-      </div>
-      <div class="stat">
-        <small>Montant enregistré</small>
-        <strong id="totalAmount">0 FCFA</strong>
-      </div>
-    </div>
+    <nav class="nav-sections">
+      <button id="ordersTab" class="active" type="button">Commandes</button>
+      <button id="subscriptionsTab" type="button">Abonnements</button>
+    </nav>
 
-    <div class="section-title">
-      <h2>Dernières commandes</h2>
-    </div>
-    <div id="ordersList"></div>
-    <div id="dashboardError" class="error dashboard-error"></div>
+    <section id="ordersSection">
+      <div class="stats">
+        <div class="stat">
+          <small>Commandes reçues</small>
+          <strong id="totalOrders">0</strong>
+        </div>
+        <div class="stat">
+          <small>En attente de paiement</small>
+          <strong id="pendingOrders">0</strong>
+        </div>
+        <div class="stat">
+          <small>Montant enregistré</small>
+          <strong id="totalAmount">0 FCFA</strong>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <h2>Dernières commandes</h2>
+      </div>
+      <div id="ordersList"></div>
+      <div id="dashboardError" class="error dashboard-error"></div>
+    </section>
+
+    <section id="subscriptionsSection" class="hidden">
+      <div class="topline">
+        <div>
+          <h1>Gestion des abonnements</h1>
+          <p>Suivi des activations et des dates d'expiration</p>
+        </div>
+        <button id="refreshSubscriptionsBtn" class="secondary">Actualiser</button>
+      </div>
+
+      <div class="subscription-stats">
+        <div class="subscription-stat">
+          <small>Abonnements actifs</small>
+          <strong id="activeSubscriptions">0</strong>
+        </div>
+        <div class="subscription-stat">
+          <small>Bientôt expirés</small>
+          <strong id="expiringSubscriptions">0</strong>
+        </div>
+        <div class="subscription-stat">
+          <small>Abonnements expirés</small>
+          <strong id="expiredSubscriptions">0</strong>
+        </div>
+        <div class="subscription-stat">
+          <small>Total enregistré</small>
+          <strong id="totalSubscriptions">0</strong>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <h2>Liste des abonnements</h2>
+      </div>
+
+      <div class="filters">
+        <button class="active" data-filter="all" type="button">Tous</button>
+        <button data-filter="active" type="button">Actifs</button>
+        <button data-filter="expiring" type="button">Bientôt expirés</button>
+        <button data-filter="expired" type="button">Expirés</button>
+      </div>
+
+      <div id="subscriptionsList"></div>
+      <div id="subscriptionsError" class="subscription-error"></div>
+      <p class="reminder-note">
+        Les abonnements arrivant bientôt à expiration sont signalés ici.
+        L'envoi automatique de rappels WhatsApp sera ajouté avec la connexion
+        à un fournisseur WhatsApp.
+      </p>
+    </section>
   </section>
 </main>
 
@@ -148,6 +236,10 @@ const loginSection=document.getElementById("loginSection");
 const dashboard=document.getElementById("dashboard");
 const logoutBtn=document.getElementById("logoutBtn");
 const ordersList=document.getElementById("ordersList");
+const subscriptionsList=document.getElementById("subscriptionsList");
+
+let allSubscriptions=[];
+let currentSubscriptionFilter="all";
 
 function showLogin(){
   loginSection.classList.remove("hidden");
@@ -232,7 +324,7 @@ function renderOrders(orders){
     const identity=document.createElement("div");
     addText(identity,"h3",
       `${order.firstName||""} ${order.lastName||""}`.trim()||"Client");
-    addText(identity,"div","WhatsApp : "+(order.whatsapp||"Non renseigné"),"muted");
+    addText(identity,"div","WhatsApp : "+(order.whatsapp||"Non renseigné"));
 
     const totalBox=document.createElement("div");
     totalBox.style.textAlign="right";
@@ -280,7 +372,7 @@ function renderOrders(orders){
     const paymentBox=document.createElement("div");
     paymentBox.className="track-box "+(payment==="confirmed"?"paid":"waiting");
     addText(paymentBox,"small","PAIEMENT");
-    const paymentValue=addText(paymentBox,"strong",paymentLabel(payment));
+    addText(paymentBox,"strong",paymentLabel(payment));
 
     const activationBox=document.createElement("div");
     activationBox.className="track-box "+(activation==="activated"?"paid":"waiting");
@@ -377,6 +469,7 @@ async function updateOrder(orderId,action,button){
     }
 
     await loadOrders();
+    if(action==="activate")await loadSubscriptions();
   }catch(error){
     alert(error.message||"Une erreur est survenue.");
     button.disabled=false;
@@ -405,6 +498,179 @@ async function loadOrders(){
     error.textContent=err.message||"Impossible de charger les commandes.";
   }
 }
+
+/* ABONNEMENTS */
+
+function subscriptionStatusLabel(status){
+  if(status==="active")return "ACTIF";
+  if(status==="expiring")return "BIENTÔT EXPIRÉ";
+  if(status==="expired")return "EXPIRÉ";
+  return status||"NON RENSEIGNÉ";
+}
+
+function subscriptionStatusClass(status){
+  if(status==="active")return "status-active";
+  if(status==="expiring")return "status-expiring";
+  if(status==="expired")return "status-expired";
+  return "status-neutral";
+}
+
+function subscriptionInfo(parent,label,value){
+  const box=document.createElement("div");
+  box.className="subscription-info";
+  addText(box,"small",label);
+  addText(box,"strong",value||"Non renseigné");
+  parent.appendChild(box);
+}
+
+function renderSubscriptions(){
+  subscriptionsList.replaceChildren();
+
+  const filtered=allSubscriptions.filter(subscription=>{
+    if(currentSubscriptionFilter==="all")return true;
+    return subscription.status===currentSubscriptionFilter;
+  });
+
+  if(!filtered.length){
+    addText(subscriptionsList,"div",
+      allSubscriptions.length
+        ?"Aucun abonnement dans cette catégorie."
+        :"Aucun abonnement enregistré pour le moment.",
+      "empty");
+    return;
+  }
+
+  filtered.forEach(subscription=>{
+    const card=document.createElement("article");
+    card.className="subscription-card";
+
+    const head=document.createElement("div");
+    head.className="subscription-head";
+
+    const identity=document.createElement("div");
+    addText(identity,"h3",subscription.serviceName||"Abonnement");
+    addText(identity,"p",
+      `${subscription.duration||""} • ${subscription.firstName||""} ${subscription.lastName||""}`.trim());
+
+    const status=document.createElement("span");
+    status.className="status "+subscriptionStatusClass(subscription.status);
+    status.textContent=subscriptionStatusLabel(subscription.status);
+
+    head.append(identity,status);
+
+    const body=document.createElement("div");
+    body.className="subscription-body";
+
+    const grid=document.createElement("div");
+    grid.className="subscription-grid";
+
+    subscriptionInfo(grid,"CLIENT",
+      `${subscription.firstName||""} ${subscription.lastName||""}`.trim());
+    subscriptionInfo(grid,"WHATSAPP",subscription.whatsapp);
+    subscriptionInfo(grid,"DATE D'ACTIVATION",formatDate(subscription.activationDate));
+    subscriptionInfo(grid,"DATE D'EXPIRATION",formatDate(subscription.expirationDate));
+    subscriptionInfo(grid,"MONTANT ENREGISTRÉ",formatMoney(subscription.priceXaf));
+
+    body.appendChild(grid);
+
+    const details=document.createElement("div");
+    details.className="subscription-details hidden";
+
+    addText(details,"p","Référence abonnement : "+(subscription.id||"—"));
+    addText(details,"p","Référence commande : "+(subscription.orderId||"—"));
+    addText(details,"p","Durée : "+(subscription.duration||"Non renseignée"));
+    addText(details,"p","État : "+subscriptionStatusLabel(subscription.status));
+
+    if(subscription.whatsapp){
+      const cleanNumber=String(subscription.whatsapp).replace(/[^\d+]/g,"");
+      const message=encodeURIComponent(
+        `Bonjour ${subscription.firstName||""}, votre abonnement ${subscription.serviceName||""} arrive à échéance le ${formatDate(subscription.expirationDate)}. Contactez-nous pour son renouvellement.`
+      );
+      const link=document.createElement("a");
+      link.href="https://wa.me/"+cleanNumber.replace("+","")+"?text="+message;
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      link.textContent="Préparer un rappel WhatsApp";
+      details.appendChild(link);
+    }
+
+    const detailsButton=document.createElement("button");
+    detailsButton.className="history-btn";
+    detailsButton.textContent="Voir la fiche";
+    detailsButton.addEventListener("click",()=>{
+      const opening=details.classList.contains("hidden");
+      details.classList.toggle("hidden");
+      detailsButton.textContent=opening?"Masquer la fiche":"Voir la fiche";
+    });
+
+    body.append(detailsButton,details);
+    card.append(head,body);
+    subscriptionsList.appendChild(card);
+  });
+}
+
+async function loadSubscriptions(){
+  const error=document.getElementById("subscriptionsError");
+  error.textContent="";
+  subscriptionsList.textContent="Chargement des abonnements...";
+
+  try{
+    const response=await fetch("/api/admin/subscriptions");
+
+    if(response.status===401){
+      showLogin();
+      return;
+    }
+
+    const result=await response.json();
+    if(!response.ok||!result.success){
+      throw new Error(result.error||"Impossible de charger les abonnements.");
+    }
+
+    allSubscriptions=Array.isArray(result.subscriptions)?result.subscriptions:[];
+
+    const stats=result.stats||{};
+    document.getElementById("activeSubscriptions").textContent=stats.active??0;
+    document.getElementById("expiringSubscriptions").textContent=stats.expiring??0;
+    document.getElementById("expiredSubscriptions").textContent=stats.expired??0;
+    document.getElementById("totalSubscriptions").textContent=stats.total??allSubscriptions.length;
+
+    renderSubscriptions();
+  }catch(err){
+    subscriptionsList.replaceChildren();
+    error.textContent=err.message||"Erreur de chargement des abonnements.";
+  }
+}
+
+/* NAVIGATION ENTRE LES SECTIONS */
+
+function showOrdersSection(){
+  document.getElementById("ordersSection").classList.remove("hidden");
+  document.getElementById("subscriptionsSection").classList.add("hidden");
+  document.getElementById("ordersTab").classList.add("active");
+  document.getElementById("subscriptionsTab").classList.remove("active");
+}
+
+function showSubscriptionsSection(){
+  document.getElementById("ordersSection").classList.add("hidden");
+  document.getElementById("subscriptionsSection").classList.remove("hidden");
+  document.getElementById("ordersTab").classList.remove("active");
+  document.getElementById("subscriptionsTab").classList.add("active");
+  loadSubscriptions();
+}
+
+document.getElementById("ordersTab").addEventListener("click",showOrdersSection);
+document.getElementById("subscriptionsTab").addEventListener("click",showSubscriptionsSection);
+document.getElementById("refreshSubscriptionsBtn").addEventListener("click",loadSubscriptions);
+
+document.querySelectorAll(".filters button").forEach(button=>{
+  button.addEventListener("click",()=>{
+    document.querySelectorAll(".filters button").forEach(item=>item.classList.remove("active"));
+    button.classList.add("active");
+    currentSubscriptionFilter=button.dataset.filter;
+    renderSubscriptions();
+  });
+});
 
 async function checkSession(){
   try{
@@ -462,7 +728,12 @@ logoutBtn.addEventListener("click",async()=>{
   showLogin();
 });
 
-document.getElementById("refreshBtn").addEventListener("click",loadOrders);
+document.getElementById("refreshBtn").addEventListener("click",async()=>{
+  await loadOrders();
+  if(!document.getElementById("subscriptionsSection").classList.contains("hidden")){
+    await loadSubscriptions();
+  }
+});
 
 checkSession();
 </script>
