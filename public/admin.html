@@ -491,3 +491,193 @@ async function loadOrders(){
     const result=await response.json();
     if(!response.ok||!result.success){
       throw new Error(result.error||"Erreur de chargement."
+                      );
+    }
+    renderOrders(result.orders||[]);
+  }catch(e){
+    error.textContent=e.message||"Erreur de chargement.";
+  }
+}
+
+/* RAPPELS ET ABONNEMENTS */
+function dayNumber(date){
+  // Numéro du jour à Brazzaville (format AAAA-MM-JJ)
+  const day=date.toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+  return Date.parse(day)/86400000;
+}
+
+function daysLeft(value){
+  const date=new Date(String(value).replace(" ","T")+"Z");
+  if(Number.isNaN(date.getTime()))return null;
+  return dayNumber(date)-dayNumber(new Date());
+}
+
+function whatsappNumber(value){
+  let digits=String(value||"").replace(/\D/g,"");
+  if(digits.startsWith("00"))digits=digits.slice(2);
+  if(digits.length===9&&digits.startsWith("0"))digits="242"+digits;
+  return digits;
+}
+
+function reminderLink(sub,days){
+  const date=new Date(sub.expirationDate.replace(" ","T")+"Z")
+    .toLocaleDateString("fr-FR",{timeZone:"Africa/Brazzaville"});
+  const delay=days<=0?"aujourd'hui":days===1?"demain":"dans "+days+" jours";
+  const text="Bonjour "+sub.firstName+", votre abonnement "+sub.serviceName+
+    " ("+sub.duration+") expire "+delay+", le "+date+
+    ". Souhaitez-vous le renouveler ? — STREAM242";
+  return "https://wa.me/"+whatsappNumber(sub.whatsapp)+"?text="+encodeURIComponent(text);
+}
+
+function renderSubscriptions(){
+  subscriptionsList.replaceChildren();
+  const list=allSubscriptions.filter(s=>
+    currentSubscriptionFilter==="all"||s.status===currentSubscriptionFilter);
+
+  if(!list.length){
+    addText(subscriptionsList,"div","Aucun abonnement dans cette liste.","empty");
+    return;
+  }
+
+  const labels={active:"Actif",expiring:"Bientôt expiré",expired:"Expiré"};
+
+  list.forEach(sub=>{
+    const card=document.createElement("article");
+    card.className="subscription-card";
+
+    const head=document.createElement("div");
+    head.className="subscription-head";
+    const identity=document.createElement("div");
+    addText(identity,"h3",sub.serviceName+" — "+sub.duration);
+    addText(identity,"p",sub.firstName+" "+sub.lastName+" · "+sub.whatsapp);
+    head.appendChild(identity);
+    addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
+
+    const body=document.createElement("div");
+    body.className="subscription-body";
+    const grid=document.createElement("div");
+    grid.className="subscription-grid";
+    const days=daysLeft(sub.expirationDate);
+
+    [["ACTIVATION",formatDate(sub.activationDate)],
+     ["EXPIRATION",formatDate(sub.expirationDate)]].forEach(([title,value])=>{
+      const box=document.createElement("div");
+      box.className="subscription-info";
+      addText(box,"small",title);
+      addText(box,"strong",value);
+      grid.appendChild(box);
+    });
+    body.appendChild(grid);
+
+    // Rappel : de J-7 jusqu'au jour d'expiration
+    if(sub.status!=="expired"&&days!==null&&days>=0&&days<=7){
+      const step=days<=1?"J-1":days<=3?"J-3":"J-7";
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="full";
+      button.style.marginTop="12px";
+      button.textContent="Rappel "+step+" sur WhatsApp";
+      button.addEventListener("click",()=>
+        window.open(reminderLink(sub,days),"_blank","noopener"));
+      body.appendChild(button);
+    }
+
+    card.append(head,body);
+    subscriptionsList.appendChild(card);
+  });
+}
+
+async function loadSubscriptions(){
+  const error=document.getElementById("subscriptionsError");
+  error.textContent="";
+  try{
+    const response=await fetch("/api/admin/subscriptions");
+    if(response.status===401){showLogin();return;}
+    const result=await response.json();
+    if(!response.ok||!result.success){
+      throw new Error(result.error||"Erreur de chargement.");
+    }
+    allSubscriptions=result.subscriptions||[];
+    const stats=result.stats||{};
+    document.getElementById("activeSubscriptions").textContent=stats.active||0;
+    document.getElementById("expiringSubscriptions").textContent=stats.expiring||0;
+    document.getElementById("expiredSubscriptions").textContent=stats.expired||0;
+    document.getElementById("totalSubscriptions").textContent=stats.total||0;
+    renderSubscriptions();
+  }catch(e){
+    error.textContent=e.message||"Erreur de chargement.";
+  }
+}
+
+function showSection(name){
+  const orders=name==="orders";
+  document.getElementById("ordersSection").classList.toggle("hidden",!orders);
+  document.getElementById("subscriptionsSection").classList.toggle("hidden",orders);
+  document.getElementById("ordersTab").classList.toggle("active",orders);
+  document.getElementById("subscriptionsTab").classList.toggle("active",!orders);
+  if(!orders)loadSubscriptions();
+}
+
+document.getElementById("ordersTab").addEventListener("click",()=>showSection("orders"));
+document.getElementById("subscriptionsTab").addEventListener("click",()=>showSection("subscriptions"));
+document.getElementById("refreshBtn").addEventListener("click",loadOrders);
+document.getElementById("refreshSubscriptionsBtn").addEventListener("click",loadSubscriptions);
+
+document.querySelectorAll("[data-filter]").forEach(button=>{
+  button.addEventListener("click",()=>{
+    currentSubscriptionFilter=button.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(b=>
+      b.classList.toggle("active",b===button));
+    renderSubscriptions();
+  });
+});
+
+document.getElementById("loginForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=document.getElementById("loginBtn");
+  const error=document.getElementById("loginError");
+  error.textContent="";
+  button.disabled=true;
+  try{
+    const response=await fetch("/api/admin/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        username:document.getElementById("username").value,
+        password:document.getElementById("password").value
+      })
+    });
+    const result=await response.json();
+    if(!response.ok||!result.success){
+      throw new Error(result.error||"Connexion impossible.");
+    }
+    document.getElementById("password").value="";
+    showDashboard();
+    await loadOrders();
+  }catch(e){
+    error.textContent=e.message||"Connexion impossible.";
+  }finally{
+    button.disabled=false;
+  }
+});
+
+logoutBtn.addEventListener("click",async()=>{
+  await fetch("/api/admin/logout",{method:"POST"});
+  showLogin();
+});
+
+(async()=>{
+  try{
+    const response=await fetch("/api/admin/session");
+    const result=await response.json();
+    if(result.authenticated){
+      showDashboard();
+      await loadOrders();
+      return;
+    }
+  }catch{}
+  showLogin();
+})();
+</script>
+</body>
+</html>
