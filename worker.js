@@ -781,4 +781,91 @@ export default {
           success: true,
           subscriptions,
           stats: {
-            total: subscriptions.le
+            
+total: subscriptions.length,
+            active: subscriptions.filter(s => s.status === "active").length,
+            expiring: subscriptions.filter(s => s.status === "expiring").length,
+            expired: subscriptions.filter(s => s.status === "expired").length
+          }
+        });
+
+      } catch (error) {
+        return json(
+          { error: "Impossible de récupérer les abonnements." },
+          500
+        );
+      }
+    }
+
+    // Liste des commandes administrateur
+    if (
+      url.pathname === "/api/admin/orders" &&
+      request.method === "GET"
+    ) {
+      if (!(await requireAdmin(request, env))) {
+        return json({ error: "Accès non autorisé." }, 401);
+      }
+
+      try {
+        await ensureOrdersTable(env);
+
+        const result = await env.DB.prepare(`
+          SELECT
+            id,
+            first_name,
+            last_name,
+            whatsapp,
+            items_json,
+            total_xaf,
+            status,
+            payment_status,
+            activation_status,
+            created_at
+          FROM orders
+          ORDER BY created_at DESC
+        `).all();
+
+        const orders = (result.results || []).map(row => {
+          let items = [];
+
+          try {
+            items = JSON.parse(row.items_json || "[]");
+          } catch {}
+
+          return {
+            id: row.id,
+            firstName: row.first_name,
+            lastName: row.last_name,
+            whatsapp: row.whatsapp,
+            items,
+            total: row.total_xaf,
+            status: row.status,
+            paymentStatus: row.payment_status,
+            activationStatus: row.activation_status,
+            createdAt: row.created_at
+          };
+        });
+
+        return json({
+          success: true,
+          orders
+        });
+
+      } catch (error) {
+        return json(
+          { error: "Impossible de récupérer les commandes." },
+          500
+        );
+      }
+    }
+
+    // Vérification de santé du serveur
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return json({ status: "ok" });
+    }
+
+    // Affichage des fichiers du site
+    return env.ASSETS.fetch(request);
+  }
+};
+
