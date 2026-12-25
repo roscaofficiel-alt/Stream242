@@ -536,10 +536,10 @@ export default {
         await ensureOffersTable(env);
         const validDurations=new Set(["1 mois","3 mois","12 mois"]); let total=0; const pricedItems=[];
         for(const item of items){
-          const offerId=String(item?.offerId||"");const duration=String(item?.duration||"");
-          if(!offerId||!validDurations.has(duration))return json({error:"Formule ou durée invalide."},400);
+          const serviceId=String(item?.id||"");const offerId=String(item?.offerId||(serviceId+"-standard"));const duration=String(item?.duration||"");
+          if(!validDurations.has(duration))return json({error:"Formule ou durée invalide."},400);
           const row=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.price_xaf FROM offers o JOIN offer_prices p ON p.offer_id=o.id WHERE o.id=? AND o.active=1 AND p.duration=?").bind(offerId,duration).first();
-          if(!row)return json({error:"Cette formule n'est plus disponible."},400);
+          if(!row||(serviceId&&row.service_id!==serviceId))return json({error:"Cette formule n'est plus disponible."},400);
           const price=Number(row.price_xaf||0);if(!Number.isSafeInteger(price)||price<=0)return json({error:"Tarif non défini pour "+row.name+" ("+duration+")."},400);
           total+=price;pricedItems.push({id:row.service_id,offerId:row.id,name:row.name,description:row.description||"",duration,price});
         }
