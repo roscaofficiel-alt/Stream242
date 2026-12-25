@@ -719,7 +719,7 @@ export default {
         const orderId = String(body.orderId || "").trim();
         const action = String(body.action || "").trim();
 
-        if (!orderId || !["confirm_payment", "activate", "activate_item"].includes(action)) {
+        if (!orderId || !["confirm_payment", "activate", "activate_item", "select_profile"].includes(action)) {
           return json({ error: "Action ou commande invalide." }, 400);
         }
 
@@ -740,6 +740,23 @@ export default {
 
         if (!order) {
           return json({ error: "Commande introuvable." }, 404);
+        }
+
+        if(action==="select_profile"){
+          let items=[];try{items=JSON.parse(order.items_json||"[]");}catch{}
+          const itemIndex=Number(body.itemIndex),profileId=String(body.stockProfileId||"").trim();
+          if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=items.length)return json({error:"Abonnement introuvable dans cette commande."},400);
+          const item=items[itemIndex];
+          if(item.activationStatus==="activated")return json({error:"Cet abonnement est déjà activé."},409);
+          if(profileId){
+            await ensureStockTables(env);
+            const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=? AND p.status='available'").bind(profileId).first();
+            if(!profile)return json({error:"Ce profil n'est plus disponible. Actualise la commande."},409);
+            if(profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
+            item.stockProfileId=profileId;item.stockProfileLabel=profile.profile_label;
+          }else{delete item.stockProfileId;delete item.stockProfileLabel;}
+          await env.DB.prepare("UPDATE orders SET items_json=? WHERE id=? AND payment_status IN ('pending','confirmed')").bind(JSON.stringify(items),orderId).run();
+          return json({success:true,message:profileId?"Choix du profil enregistré.":"Choix du profil retiré."});
         }
 
         if (action === "confirm_payment") {
@@ -786,7 +803,7 @@ export default {
           const activationDate=currentSqlDate(); let subscription;
           try { subscription=makeSubscription(order,item,activationDate,crypto.randomUUID()); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
-          const stockProfileId=String(body.stockProfileId||"").trim();
+          const stockProfileId=String(body.stockProfileId||item.stockProfileId||"").trim();
           let reservedProfile=null;
           await ensureStockTables(env);
           const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
