@@ -239,7 +239,7 @@ label{font-size:13px;color:#ccc}
         <button id="refreshBtn" class="secondary" type="button">Actualiser</button>
       </div>
       <div class="home-grid">
-        <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▣</span><span class="home-copy"><strong>Type de profil</strong><small>Comptes sources et profils</small></span><span class="home-arrow">›</span></button>
+        
         <button class="home-tile" data-section="finance" type="button"><span class="home-icon">▥</span><span class="home-copy"><strong>Finances</strong><small>Recettes, achats et dépenses</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="orders" type="button"><span class="home-icon">▤</span><span class="home-copy"><strong>Commandes</strong><small>Consulter toutes les commandes</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="pending" type="button"><span class="home-icon">▤</span><span class="home-copy"><strong>Commandes en attente</strong><small>Commandes à traiter</small></span><span class="pending-dot" id="pendingOrdersDot" aria-label="Commandes en attente"></span><span class="home-arrow">›</span></button>
@@ -607,7 +607,10 @@ async function loadOrders(){
     renderOrders(pending,document.getElementById("pendingOrdersList"));
     document.getElementById("pendingOrdersDot").classList.toggle("visible",pending.length>0);
   }catch(e){
-    error.textContent=e.message||"Erreur de chargement.";
+    const message=e.message||"Erreur de chargement.";
+    error.textContent=message;
+    const pendingError=document.getElementById("pendingOrdersError");
+    if(pendingError)pendingError.textContent=message;
   }
 }
 
