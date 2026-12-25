@@ -162,6 +162,11 @@ async function ensurePricesTable(env) {
   for (const serviceId of services) for (const duration of durations) statements.push(env.DB.prepare('INSERT OR IGNORE INTO subscription_prices (service_id,duration,price_xaf) VALUES (?, ?, 0)').bind(serviceId,duration));
   if (statements.length) await env.DB.batch(statements);
 }
+async function ensureServiceVisibilityTable(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS service_visibility (service_id TEXT PRIMARY KEY, is_enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)').run();
+  const services=['netflix','disney','youtube','spotify','apple','canva','prime'];
+  await env.DB.batch(services.map(id=>env.DB.prepare('INSERT OR IGNORE INTO service_visibility (service_id,is_enabled) VALUES (?,1)').bind(id)));
+}
 async function ensureOffersTable(env) {
   await ensurePricesTable(env);
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, service_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT "", active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)').run();
@@ -487,11 +492,12 @@ export default {
       try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
       catch { return json({ error:"Paramètres indisponibles." },500); }
     }
-    // Catalogue public des offres et tarifs associés
+    // Catalogue public : seuls les services activés et les tarifs réellement disponibles sont exposés
     if (url.pathname === "/api/offers" && request.method === "GET") {
       try {
         await ensureOffersTable(env);
-        const result=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.duration,p.price_xaf FROM offers o LEFT JOIN offer_prices p ON p.offer_id=o.id WHERE o.active=1 ORDER BY o.service_id,o.sort_order,o.created_at,p.duration").all();
+        await ensureServiceVisibilityTable(env);
+        const result=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.duration,p.price_xaf FROM offers o JOIN service_visibility v ON v.service_id=o.service_id AND v.is_enabled=1 JOIN offer_prices p ON p.offer_id=o.id AND p.price_xaf>0 WHERE o.active=1 ORDER BY o.service_id,o.sort_order,o.created_at,p.duration").all();
         const map=new Map();
         for(const r of result.results||[]){if(!map.has(r.id))map.set(r.id,{id:r.id,serviceId:r.service_id,name:r.name,description:r.description,prices:{}});if(r.duration)map.get(r.id).prices[r.duration]=Number(r.price_xaf||0);}
         return json({success:true,offers:Array.from(map.values())});
@@ -543,11 +549,12 @@ export default {
         const id = crypto.randomUUID();
 
         await ensureOffersTable(env);
+        await ensureServiceVisibilityTable(env);
         const validDurations=new Set(["1 mois","3 mois","12 mois"]); let total=0; const pricedItems=[];
         for(const item of items){
           const serviceId=String(item?.id||"");const offerId=String(item?.offerId||(serviceId+"-standard"));const duration=String(item?.duration||"");
           if(!validDurations.has(duration))return json({error:"Formule ou durée invalide."},400);
-          const row=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.price_xaf FROM offers o JOIN offer_prices p ON p.offer_id=o.id WHERE o.id=? AND o.active=1 AND p.duration=?").bind(offerId,duration).first();
+          const row=await env.DB.prepare("SELECT o.id,o.service_id,o.name,o.description,p.price_xaf FROM offers o JOIN offer_prices p ON p.offer_id=o.id JOIN service_visibility v ON v.service_id=o.service_id AND v.is_enabled=1 WHERE o.id=? AND o.active=1 AND p.duration=?").bind(offerId,duration).first();
           if(!row||(serviceId&&row.service_id!==serviceId))return json({error:"Cette formule n'est plus disponible."},400);
           const price=Number(row.price_xaf||0);if(!Number.isSafeInteger(price)||price<=0)return json({error:"Tarif non défini pour "+row.name+" ("+duration+")."},400);
           total+=price;pricedItems.push({id:row.service_id,offerId:row.id,name:row.name,description:row.description||"",duration,price});
@@ -972,6 +979,28 @@ total: subscriptions.length,
         }
         return json({error:"Action de stock inconnue."},400);
       }catch(error){return json({error:"Impossible d'effectuer cette opération sur le stock."},500);}
+    }
+
+    // Disponibilité globale des services dans la boutique
+    if (url.pathname === "/api/admin/service-visibility" && request.method === "GET") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        await ensureServiceVisibilityTable(env);
+        const result=await env.DB.prepare("SELECT service_id,is_enabled FROM service_visibility ORDER BY service_id").all();
+        return json({success:true,services:(result.results||[]).map(row=>({serviceId:row.service_id,enabled:Boolean(row.is_enabled)}))});
+      } catch { return json({error:"Chargement des disponibilités impossible."},500); }
+    }
+    if (url.pathname === "/api/admin/service-visibility" && request.method === "PUT") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        const body=await request.json(),serviceId=String(body.serviceId||"");
+        const enabled=body.enabled;
+        const services=new Set(["netflix","disney","youtube","spotify","apple","canva","prime"]);
+        if(!services.has(serviceId)||typeof enabled!=="boolean") return json({error:"Disponibilité invalide."},400);
+        await ensureServiceVisibilityTable(env);
+        await env.DB.prepare("INSERT INTO service_visibility(service_id,is_enabled,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(service_id) DO UPDATE SET is_enabled=excluded.is_enabled,updated_at=CURRENT_TIMESTAMP").bind(serviceId,enabled?1:0).run();
+        return json({success:true,message:enabled?"Service réactivé dans la boutique.":"Service masqué dans la boutique."});
+      } catch { return json({error:"Modification de la disponibilité impossible."},500); }
     }
 
     // Gestion des tarifs des abonnements
