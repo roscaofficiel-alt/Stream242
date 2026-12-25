@@ -143,6 +143,10 @@ async function ensureFinanceTable(env) {
   `).run();
 }
 
+async function ensureSettingsTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES ('whatsapp_business', '242067224345')").run();
+}
 async function ensurePricesTable(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS subscription_prices (service_id TEXT NOT NULL, duration TEXT NOT NULL, price_xaf INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(service_id,duration))').run();
   const services=['netflix','disney','youtube','spotify','apple','canva','prime']; const durations=['1 mois','3 mois','12 mois']; const statements=[];
@@ -458,6 +462,10 @@ export default {
       });
     }
 
+    if (url.pathname === "/api/public-settings" && request.method === "GET") {
+      try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
+      catch { return json({ error:"Paramètres indisponibles." },500); }
+    }
     // Tarifs publics de la boutique
     if (url.pathname === "/api/prices" && request.method === "GET") {
       try { await ensurePricesTable(env); const result=await env.DB.prepare("SELECT service_id,duration,price_xaf FROM subscription_prices ORDER BY service_id,duration").all(); return json({success:true,prices:(result.results||[]).map(row=>({serviceId:row.service_id,duration:row.duration,price:Number(row.price_xaf||0)}))}); }
@@ -524,7 +532,9 @@ export default {
         return json({
           success: true,
           orderId: id,
-          message: "Commande enregistrée."
+          message: "Commande enregistrée.",
+          total,
+          items: pricedItems
         }, 201);
 
       } catch (error) {
@@ -608,6 +618,23 @@ export default {
       );
     }
 
+    if (url.pathname === "/api/admin/settings" && request.method === "GET") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try { await ensureSettingsTable(env); const row=await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({success:true,whatsappBusiness:row?.setting_value||"242067224345"}); }
+      catch { return json({error:"Chargement des paramètres impossible."},500); }
+    }
+    if (url.pathname === "/api/admin/settings" && request.method === "PUT") {
+      if (!(await requireAdmin(request,env))) return json({error:"Accès non autorisé."},401);
+      try {
+        const body=await request.json(); let number=String(body.whatsappBusiness||"").replace(/[^0-9]/g,"");
+        if(number.startsWith("00")) number=number.slice(2);
+        if(number.startsWith("0")&&number.length===9) number="242"+number;
+        if(!/^242[0-9]{9}$/.test(number)) return json({error:"Saisissez un numéro congolais valide avec 9 chiffres après +242."},400);
+        await ensureSettingsTable(env);
+        await env.DB.prepare("INSERT INTO app_settings (setting_key,setting_value,updated_at) VALUES ('whatsapp_business',?,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=CURRENT_TIMESTAMP").bind(number).run();
+        return json({success:true,whatsappBusiness:number,message:"Numéro WhatsApp enregistré."});
+      } catch { return json({error:"Enregistrement du numéro impossible."},500); }
+    }
     // Gestion des paiements et des activations
     if (
       url.pathname === "/api/admin/orders/update" &&
@@ -625,7 +652,7 @@ export default {
         const orderId = String(body.orderId || "").trim();
         const action = String(body.action || "").trim();
 
-        if (!orderId || !["confirm_payment", "activate"].includes(action)) {
+        if (!orderId || !["confirm_payment", "activate", "activate_item"].includes(action)) {
           return json({ error: "Action ou commande invalide." }, 400);
         }
 
@@ -682,84 +709,40 @@ export default {
           });
         }
 
+        if (action === "activate_item") {
+          if (order.payment_status !== "confirmed") return json({error:"Le paiement doit être confirmé avant l'activation."},409);
+          const itemIndex=Number(body.itemIndex); let items=[];
+          try { items=JSON.parse(order.items_json||"[]"); } catch {}
+          if (!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=items.length) return json({error:"Abonnement introuvable dans cette commande."},400);
+          const item=items[itemIndex];
+          if (item.activationStatus==="activated"||(order.activation_status==="activated"&&!item.activationStatus)) return json({error:"Cet abonnement est déjà activé."},409);
+          const activationDate=currentSqlDate(); let subscription;
+          try { subscription=makeSubscription(order,item,activationDate,crypto.randomUUID()); }
+          catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
+          item.activationStatus="activated"; item.activatedAt=activationDate;
+          const allActivated=items.every(entry=>entry.activationStatus==="activated");
+          await env.DB.batch([
+            env.DB.prepare("UPDATE orders SET items_json=?,activation_status=?,status=? WHERE id=? AND payment_status='confirmed'").bind(JSON.stringify(items),allActivated?"activated":"pending",allActivated?"active":"paid",orderId),
+            subscriptionInsert(env,subscription),
+            env.DB.prepare("INSERT INTO order_history (order_id,action) VALUES (?,?)").bind(orderId,"Abonnement activé : "+String(item.name||item.id||"Service")+" — "+String(item.duration||""))
+          ]);
+          return json({success:true,message:"Abonnement activé.",allActivated,subscriptionsCreated:1});
+        }
         if (action === "activate") {
-          if (order.payment_status !== "confirmed") {
-            return json({
-              error: "Le paiement doit être confirmé avant l'activation."
-            }, 409);
-          }
-
-          if (order.activation_status === "activated") {
-            return json({
-              error: "Cette commande est déjà activée."
-            }, 409);
-          }
-
-          let items;
-
-          try {
-            items = JSON.parse(order.items_json || "[]");
-          } catch {
-            return json({
-              error: "Les articles de cette commande sont illisibles."
-            }, 400);
-          }
-
-          if (!Array.isArray(items) || !items.length) {
-            return json({
-              error: "Cette commande ne contient aucun abonnement."
-            }, 400);
-          }
-
-          const activationDate = currentSqlDate();
-          const subscriptions = [];
-
-          try {
-            items.forEach((item, index) => {
-              subscriptions.push(
-                makeSubscription(
-                  order,
-                  item,
-                  activationDate,
-                  crypto.randomUUID()
-                )
-              );
-            });
-          } catch (error) {
-            return json({
-              error: error.message || "Durée d'abonnement invalide."
-            }, 400);
-          }
-
-          const statements = [
-            env.DB.prepare(`
-              UPDATE orders
-              SET activation_status = 'activated',
-                  status = 'active'
-              WHERE id = ?
-                AND payment_status = 'confirmed'
-                AND activation_status = 'pending'
-            `).bind(orderId),
-
-            env.DB.prepare(`
-              INSERT INTO order_history (order_id, action)
-              VALUES (?, ?)
-            `).bind(orderId, "Abonnement activé")
+          if (order.payment_status !== "confirmed") return json({error:"Le paiement doit être confirmé avant l'activation."},409);
+          if (order.activation_status === "activated") return json({error:"Cette commande est déjà activée."},409);
+          let items=[]; try { items=JSON.parse(order.items_json||"[]"); } catch {}
+          if (!Array.isArray(items)||!items.length) return json({error:"Cette commande ne contient aucun abonnement."},400);
+          const activationDate=currentSqlDate(),subscriptions=[];
+          try { items.forEach(item=>{if(item.activationStatus==="activated")return;subscriptions.push(makeSubscription(order,item,activationDate,crypto.randomUUID()));item.activationStatus="activated";item.activatedAt=activationDate;}); }
+          catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
+          const statements=[
+            env.DB.prepare("UPDATE orders SET items_json=?,activation_status='activated',status='active' WHERE id=? AND payment_status='confirmed'").bind(JSON.stringify(items),orderId),
+            env.DB.prepare("INSERT INTO order_history (order_id,action) VALUES (?,?)").bind(orderId,"Tous les abonnements activés")
           ];
-
-          subscriptions.forEach(subscription => {
-            statements.push(
-              subscriptionInsert(env, subscription)
-            );
-          });
-
+          subscriptions.forEach(subscription=>statements.push(subscriptionInsert(env,subscription)));
           await env.DB.batch(statements);
-
-          return json({
-            success: true,
-            message: "Abonnement activé et fiches créées.",
-            subscriptionsCreated: subscriptions.length
-          });
+          return json({success:true,message:"Abonnements activés.",subscriptionsCreated:subscriptions.length});
         }
 
       } catch (error) {
@@ -948,6 +931,8 @@ total: subscriptions.length,
             items = JSON.parse(row.items_json || "[]");
           } catch {}
 
+          if (row.activation_status === "activated") items = items.map(item => ({...item,activationStatus:"activated"}));
+          else items = items.map(item => ({...item,activationStatus:item.activationStatus||"pending"}));
           return {
             id: row.id,
             firstName: row.first_name,
