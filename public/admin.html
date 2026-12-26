@@ -888,9 +888,16 @@ function renderCustomers(customers){
     const accountRow=document.createElement("div");accountRow.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px";
     addText(accountRow,"span",c.hasClientAccount?(c.isTest?"Compte de test":"Compte client actif"):"Aucun compte client créé","status "+(c.isTest?"status-wait":c.hasClientAccount?"status-good":"status-neutral"));
     if(c.hasClientAccount){const testButton=document.createElement("button");testButton.type="button";testButton.className="secondary";testButton.textContent=c.isTest?"Désactiver le mode test":"Activer le mode test";testButton.addEventListener("click",()=>setCustomerTestMode(c.id,!c.isTest,testButton));accountRow.appendChild(testButton);}
+    else{const approveButton=document.createElement("button");approveButton.type="button";approveButton.className="secondary";approveButton.textContent="Autoriser le compte client";approveButton.addEventListener("click",()=>approveCustomerRegistration(c.id,approveButton));accountRow.appendChild(approveButton);}
     body.append(accountRow);
     card.append(head,body);list.appendChild(card);
   });
+}
+async function approveCustomerRegistration(customerId,button){
+  if(!confirm("As-tu vérifié que ce numéro WhatsApp appartient bien à ce client ? Cette autorisation permettra de créer son compte et de retrouver son ancien historique."))return;
+  button.disabled=true;
+  try{const response=await fetch("/api/admin/customers/approve-registration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerId})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Autorisation impossible.");document.getElementById("customersError").textContent=data.message;button.textContent="Compte autorisé";}
+  catch(error){document.getElementById("customersError").textContent=error.message;button.disabled=false;}
 }
 async function setCustomerTestMode(customerId,enabled,button){
   if(!confirm(enabled?"Activer le mode test pour ce compte ? Ses futures commandes seront exclues du chiffre d'affaires.":"Désactiver le mode test pour ce compte ?"))return;
