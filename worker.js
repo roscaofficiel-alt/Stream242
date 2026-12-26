@@ -235,9 +235,10 @@ async function getSigningKey(secret) {
   );
 }
 
-async function createSession(secret) {
+async function createSession(secret, claims = {}) {
   const payload = {
     sub: "admin",
+    ...claims,
     exp: Math.floor(Date.now() / 1000) + 86400,
     nonce: crypto.randomUUID()
   };
@@ -314,7 +315,18 @@ async function sameSecret(a, b) {
 }
 
 async function requireAdmin(request, env) {
-  return verifySession(request, env.ADMIN_SESSION_SECRET || "");
+  const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
+  if (!payload) return false;
+  if (payload.role === "owner") return true;
+  try {
+    await ensureAdminUsersTable(env);
+    const user = await env.DB.prepare("SELECT active, permissions_json FROM admin_users WHERE id=?").bind(payload.adminId).first();
+    if (!user || Number(user.active) !== 1) return false;
+    let permissions=[]; try { permissions=JSON.parse(user.permissions_json||"[]"); } catch {}
+    const path = new URL(request.url).pathname;
+    const permission = path.includes("/orders") ? "orders" : path.includes("/subscriptions") ? "subscriptions" : path.includes("/stock") ? "stock" : path.includes("/customers") ? "customers" : path.includes("/payments") ? "payments" : path.includes("/finance") ? "finance" : (path.includes("/offers") || path.includes("/prices") || path.includes("/service-visibility")) ? "offers" : path.includes("/settings") ? "settings" : "";
+    return Boolean(permission && permissions.includes(permission));
+  } catch { return false; }
 }
 
 // Conversion des durées en nombre de mois
@@ -641,23 +653,17 @@ export default {
           env.ADMIN_PASSWORD
         );
 
-        if (!validUsername || !validPassword) {
-          return json(
-            { error: "Identifiant ou mot de passe incorrect." },
-            401
-          );
+        if (validUsername && validPassword) {
+          const token = await createSession(env.ADMIN_SESSION_SECRET, { role: "owner", username });
+          return json({ success: true, message: "Connexion réussie.", role: "owner", permissions: ["orders","subscriptions","stock","customers","payments","finance","offers","settings","team"] }, 200, { "Set-Cookie": `stream242_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=86400` });
         }
+        await ensureAdminUsersTable(env);
+        const staff = await env.DB.prepare("SELECT id,username,display_name,password_hash,password_salt,permissions_json FROM admin_users WHERE username=? AND active=1").bind(username).first();
+        if (!staff || await hashAdminPassword(password, staff.password_salt) !== staff.password_hash) return json({error:"Identifiant ou mot de passe incorrect."},401);
+        const permissions = JSON.parse(staff.permissions_json || "[]");
+        const token = await createSession(env.ADMIN_SESSION_SECRET, { role:"staff", adminId:staff.id, username:staff.username, displayName:staff.display_name });
 
-        const token = await createSession(env.ADMIN_SESSION_SECRET);
-
-        return json(
-          { success: true, message: "Connexion réussie." },
-          200,
-          {
-            "Set-Cookie":
-              `stream242_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=86400`
-          }
-        );
+        return json({ success:true, message:"Connexion réussie.", role:"staff", permissions }, 200, { "Set-Cookie": `stream242_admin=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=86400` });
 
       } catch (error) {
         return json(
@@ -667,10 +673,41 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/admin/team" && (request.method === "GET" || request.method === "POST" || request.method === "PUT" || request.method === "DELETE")) {
+      const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
+      if (!payload || payload.role !== "owner" || !(await requireAdmin(request,env))) return json({error:"Réservé au propriétaire."},403);
+      try {
+        await ensureAdminUsersTable(env);
+        if (request.method === "GET") {
+          const result=await env.DB.prepare("SELECT id,username,display_name,permissions_json,active,created_at FROM admin_users ORDER BY created_at DESC").all();
+          return json({success:true,admins:(result.results||[]).map(u=>({id:u.id,username:u.username,displayName:u.display_name,permissions:JSON.parse(u.permissions_json||"[]"),active:Number(u.active)===1,createdAt:u.created_at}))});
+        }
+        const body=await request.json();
+        if (request.method === "POST") {
+          const username=String(body.username||"").trim().toLowerCase(), displayName=String(body.displayName||"").trim(), password=String(body.password||""), permissions=Array.isArray(body.permissions)?body.permissions.filter(p=>ADMIN_PERMISSION_KEYS.includes(p)):[];
+          if (!/^[a-z0-9._-]{3,32}$/.test(username) || !displayName || password.length<12 || !permissions.length) return json({error:"Identifiant invalide, nom requis, mot de passe de 12 caractères minimum et au moins un droit sont nécessaires."},400);
+          const salt=crypto.randomUUID()+crypto.randomUUID(), hash=await hashAdminPassword(password,salt), id=crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO admin_users (id,username,display_name,password_hash,password_salt,permissions_json) VALUES (?,?,?,?,?,?)").bind(id,username,displayName,hash,salt,JSON.stringify(permissions)).run();
+          return json({success:true,message:"Administrateur créé."},201);
+        }
+        const id=String(body.id||"").trim(); if(!id) return json({error:"Administrateur introuvable."},400);
+        if (request.method === "DELETE") { await env.DB.prepare("UPDATE admin_users SET active=0,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run(); return json({success:true,message:"Accès désactivé."}); }
+        const permissions=Array.isArray(body.permissions)?body.permissions.filter(p=>ADMIN_PERMISSION_KEYS.includes(p)):[];
+        if (!permissions.length) return json({error:"Sélectionne au moins un droit."},400);
+        await env.DB.prepare("UPDATE admin_users SET permissions_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(permissions),id).run();
+        return json({success:true,message:"Permissions mises à jour."});
+      } catch(error) { if(String(error?.message||"").includes("UNIQUE")) return json({error:"Cet identifiant est déjà utilisé."},409); return json({error:"Gestion des administrateurs indisponible."},500); }
+    }
+
     // Vérification de session
     if (url.pathname === "/api/admin/session" && request.method === "GET") {
-      const authenticated = await requireAdmin(request, env);
-      return json({ authenticated });
+      const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
+      const authenticated = payload ? await requireAdmin(request,env) : false;
+      if (!authenticated) return json({authenticated:false});
+      if (payload.role === "owner") return json({authenticated:true,role:"owner",username:payload.username,permissions:["orders","subscriptions","stock","customers","payments","finance","offers","settings","team"]});
+      const user = await env.DB.prepare("SELECT display_name,permissions_json FROM admin_users WHERE id=? AND active=1").bind(payload.adminId).first();
+      return json({authenticated:true,role:"staff",username:payload.username,displayName:user?.display_name||payload.username,permissions:JSON.parse(user?.permissions_json||"[]")});
     }
 
     // Déconnexion
