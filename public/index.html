@@ -348,6 +348,13 @@ function showToast(message,type="success"){
  toast.textContent=message;toast.classList.remove("success","error","warning");toast.classList.add(type,"show");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show","success","error","warning"),3000);
 }
+function trackVisit(){
+ try{
+  let visitorId=localStorage.getItem("stream242_visitor_id");
+  if(!visitorId){visitorId=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem("stream242_visitor_id",visitorId);}
+  fetch("/api/analytics/visit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visitorId,path:"/"})}).catch(()=>{});
+ }catch(e){}
+}
 function toggleClientMenu(){document.getElementById("clientMenu").classList.toggle("show")}
 document.addEventListener("click",event=>{if(!event.target.closest(".header-actions"))document.getElementById("clientMenu")?.classList.remove("show")});
 async function loadPublicSettings(){try{const response=await fetch("/api/public-settings");const data=await response.json();if(response.ok&&data.success&&data.whatsappBusiness)whatsappBusiness=String(data.whatsappBusiness).replace(/[^0-9]/g,"");}catch(e){}}
