@@ -930,8 +930,8 @@ async function loadCustomers(){
 function renderAnalytics(data){
   const s=data.summary||{},host=document.getElementById("analyticsStats");host.replaceChildren();
   const cards=[
-    ["VISITEURS UNIQUES",Number(s.visitors||0).toLocaleString("fr-FR")],
-    ["VISITES",Number(s.visits||0).toLocaleString("fr-FR")],
+    ["VISITEURS UNIQUES ESTIMÉS",Number(s.visitors||0).toLocaleString("fr-FR")],
+    ["VISITES (SESSIONS)",Number(s.visits||0).toLocaleString("fr-FR")],
     ["COMPTES CLIENTS",Number(s.registrations||0).toLocaleString("fr-FR")],
     ["ACHETEURS",Number(s.buyers||0).toLocaleString("fr-FR")],
     ["COMMANDES RÉELLES",Number(s.orders||0).toLocaleString("fr-FR")],
