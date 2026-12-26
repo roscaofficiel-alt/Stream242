@@ -1271,15 +1271,15 @@ export default {
           };
         });
 
+        const businessSubscriptions=subscriptions.filter(s=>!s.isTest);
         return json({
           success: true,
           subscriptions,
           stats: {
-            
-total: subscriptions.length,
-            active: subscriptions.filter(s => s.status === "active").length,
-            expiring: subscriptions.filter(s => s.status === "expiring").length,
-            expired: subscriptions.filter(s => s.status === "expired").length
+            total: businessSubscriptions.length,
+            active: businessSubscriptions.filter(s => s.status === "active").length,
+            expiring: businessSubscriptions.filter(s => s.status === "expiring").length,
+            expired: businessSubscriptions.filter(s => s.status === "expired").length
           }
         });
 
