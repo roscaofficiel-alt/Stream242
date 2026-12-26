@@ -119,6 +119,13 @@ function setAuthMode(mode){const login=mode==="login";$("loginForm").classList.t
 function message(text,type="error",target="authMessage"){const el=$(target);el.className=type;el.textContent=text}
 function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section").classList.toggle("hidden",x!==name));$("menu").classList.remove("show");if(name==="orders")loadOrders();if(name==="profile")fillProfile()}
 async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
+function trackVisit(){
+ try{
+  let visitorId=localStorage.getItem("stream242_visitor_id");
+  if(!visitorId){visitorId=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem("stream242_visitor_id",visitorId);}
+  fetch("/api/analytics/visit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visitorId,path:"/client.html"})}).catch(()=>{});
+ }catch(e){}
+}
 async function boot(){await loadPublic();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden")}}
 async function enterClient(){$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders();if(new URLSearchParams(location.search).get("return")==="checkout")location.href="index.html?checkout=1"}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=d.client;await enterClient()}catch(err){message(err.message)}});
@@ -153,7 +160,7 @@ $("profileForm").addEventListener("submit",async e=>{e.preventDefault();try{cons
 $("pinForm").addEventListener("submit",async e=>{e.preventDefault();const n=$("newPin").value;if(n!==$("newPin2").value){message("La confirmation du nouveau PIN ne correspond pas.","error","pinMessage");return}try{const d=await api("/api/client/change-pin",{method:"POST",body:JSON.stringify({oldPin:$("oldPin").value,newPin:n})});$("pinForm").reset();message(d.message,"success","pinMessage")}catch(err){message(err.message,"error","pinMessage")}});
 async function logout(){try{await api("/api/client/logout",{method:"POST",body:"{}"})}catch{}client=null;orders=[];$("clientView").classList.add("hidden");$("authView").classList.remove("hidden");setAuthMode("login")}
 function contactSupport(){if(!whatsappBusiness){message("Le contact WhatsApp n'est pas disponible.","error","profileMessage");return}location.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent("Bonjour STREAM242, j'ai besoin d'assistance concernant mon compte client.")}
-boot();
+trackVisit();boot();
 </script>
 </body>
 </html>
