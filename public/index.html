@@ -371,6 +371,7 @@ async function loadPublicPrices(){
    if(new URLSearchParams(location.search).get("checkout")==="1"&&cart.length)openCheckout();
  }catch(e){showToast("Impossible de charger les formules. Réessayez.","error");}
 }
+trackVisit();
 renderCatalog();
 loadPublicPrices();
 loadPublicSettings();
