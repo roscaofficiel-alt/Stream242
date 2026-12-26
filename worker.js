@@ -381,6 +381,9 @@ async function ensureClientAuthTables(env) {
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
   try { await env.DB.prepare("ALTER TABLE client_auth ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_approvals (
+    customer_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
 }
 async function hashClientPin(pin,salt) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
@@ -629,11 +632,16 @@ export default {
         const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
         if(!firstName||!lastName||whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Renseignez vos nom, prénom, numéro WhatsApp et un PIN de 6 chiffres."},400);
         await ensureOrdersTable(env);await ensureClientAuthTables(env);
-        const existing=await env.DB.prepare("SELECT id FROM customers WHERE whatsapp=?").bind(whatsapp).first();
-        if(existing)return json({error:"Ce numéro est déjà associé à un dossier client. Contactez STREAM242 pour sécuriser la création de votre accès."},409);
-        const customerId=crypto.randomUUID(),salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),pinHash=await hashClientPin(pin,salt);
-        await env.DB.batch([env.DB.prepare("INSERT INTO customers (id,first_name,last_name,whatsapp) VALUES (?,?,?,?)").bind(customerId,firstName,lastName,whatsapp),env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt)]);
-        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName,lastName,whatsapp};
+        const existing=await env.DB.prepare("SELECT id,first_name,last_name FROM customers WHERE whatsapp=?").bind(whatsapp).first();
+        const customerId=existing?.id||crypto.randomUUID(),salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),pinHash=await hashClientPin(pin,salt);
+        if(existing){
+          const approval=await env.DB.prepare("SELECT customer_id FROM client_registration_approvals WHERE customer_id=? AND expires_at>?").bind(customerId,Date.now()).first();
+          if(!approval)return json({error:"Ce numéro est déjà associé à un dossier client. Contactez STREAM242 pour vérifier votre identité et autoriser l'accès à votre historique."},409);
+          await env.DB.batch([env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt),env.DB.prepare("DELETE FROM client_registration_approvals WHERE customer_id=?").bind(customerId)]);
+        }else{
+          await env.DB.batch([env.DB.prepare("INSERT INTO customers (id,first_name,last_name,whatsapp) VALUES (?,?,?,?)").bind(customerId,firstName,lastName,whatsapp),env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt)]);
+        }
+        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName:existing?.first_name||firstName,lastName:existing?.last_name||lastName,whatsapp};
         return json({success:true,client:clientPublicData(client),message:"Compte créé. Conservez votre PIN à 6 chiffres et ne le partagez avec personne."},201,{"Set-Cookie":clientSessionCookie(token)});
       } catch{return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
     }
@@ -1432,6 +1440,22 @@ total: subscriptions.length,
           hasClientAccount:Boolean(row.account_id), isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les clients." }, 500); }
+    }
+
+    if (url.pathname === "/api/admin/customers/approve-registration" && request.method === "POST") {
+      const session=await getSessionPayload(request,env.ADMIN_SESSION_SECRET||"");
+      if(!session||session.role!=="owner")return json({error:"Seul le propriétaire peut autoriser une inscription."},403);
+      try{
+        const body=await request.json(),customerId=String(body.customerId||"");
+        if(!customerId)return json({error:"Client invalide."},400);
+        await ensureClientAuthTables(env);
+        const customer=await env.DB.prepare("SELECT id FROM customers WHERE id=?").bind(customerId).first();
+        if(!customer)return json({error:"Client introuvable."},404);
+        const account=await env.DB.prepare("SELECT customer_id FROM client_auth WHERE customer_id=?").bind(customerId).first();
+        if(account)return json({error:"Ce client possède déjà un compte."},409);
+        await env.DB.prepare("INSERT INTO client_registration_approvals (customer_id,expires_at) VALUES (?,?) ON CONFLICT(customer_id) DO UPDATE SET expires_at=excluded.expires_at").bind(customerId,Date.now()+7*24*60*60*1000).run();
+        return json({success:true,message:"Inscription autorisée pendant 7 jours."});
+      }catch{return json({error:"Impossible d'autoriser cette inscription."},500);}
     }
 
     if (url.pathname === "/api/admin/customers/test-mode" && request.method === "POST") {
