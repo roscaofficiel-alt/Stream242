@@ -412,6 +412,7 @@ async function startApp(){
   return;
  }
  currentClient=data.client;document.getElementById("storeWelcome").textContent="Bienvenue, Monsieur "+(currentClient.lastName||currentClient.firstName||"");document.getElementById("storeWelcome").hidden=false;
+ document.body.classList.remove("booting");
  trackVisit();
  renderCatalog();
  await Promise.all([loadPublicPrices(),loadPublicSettings()]);
