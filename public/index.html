@@ -399,13 +399,15 @@ async function loadPublicPrices(){
  }catch(e){showToast("Impossible de charger les formules. Réessayez.","error");}
 }
 async function startApp(){
- await playIntro();
+ const pageParams=new URLSearchParams(location.search);
+ if(pageParams.get("skipIntro")==="1"){try{sessionStorage.setItem("stream242_intro_seen_v2","1")}catch(e){}}
+ else{await playIntro();}
  let sessionData=null;
  try{
   const response=await fetch("/api/client/session",{credentials:"same-origin",cache:"no-store"});
   sessionData=await response.json();
   if(!response.ok||!sessionData.success||!sessionData.client){
-   location.replace("client.html?mode=register&return=shop");
+   location.replace("client.html?mode=register&return=shop&skipIntro=1");
    return;
   }
  }catch(e){
