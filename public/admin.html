@@ -884,8 +884,18 @@ function renderCustomers(customers){
       customerSubs.forEach(sub=>{const row=document.createElement("p");row.textContent=sub.serviceName+" — "+sub.duration+" · "+(sub.status==="expired"?"Expiré":sub.status==="expiring"?"Bientôt expiré":"Actif")+" · Jusqu'au "+formatDate(sub.expirationDate)+(sub.stockProfileLabel?" · "+sub.stockProfileLabel:"");history.append(row);});
       body.append(history);
     }else addText(body,"p","Aucun abonnement activé pour ce client.");
+    const accountRow=document.createElement("div");accountRow.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px";
+    addText(accountRow,"span",c.hasClientAccount?(c.isTest?"Compte de test":"Compte client actif"):"Aucun compte client créé","status "+(c.isTest?"status-wait":c.hasClientAccount?"status-good":"status-neutral"));
+    if(c.hasClientAccount){const testButton=document.createElement("button");testButton.type="button";testButton.className="secondary";testButton.textContent=c.isTest?"Désactiver le mode test":"Activer le mode test";testButton.addEventListener("click",()=>setCustomerTestMode(c.id,!c.isTest,testButton));accountRow.appendChild(testButton);}
+    body.append(accountRow);
     card.append(head,body);list.appendChild(card);
   });
+}
+async function setCustomerTestMode(customerId,enabled,button){
+  if(!confirm(enabled?"Activer le mode test pour ce compte ? Ses futures commandes seront exclues du chiffre d'affaires.":"Désactiver le mode test pour ce compte ?"))return;
+  button.disabled=true;
+  try{const response=await fetch("/api/admin/customers/test-mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerId,enabled})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Modification impossible.");await loadCustomers();}
+  catch(error){document.getElementById("customersError").textContent=error.message;button.disabled=false;}
 }
 async function loadCustomers(){
   const error=document.getElementById("customersError");error.textContent="";
