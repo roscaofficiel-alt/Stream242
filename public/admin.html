@@ -252,6 +252,7 @@ label{font-size:13px;color:#ccc}
         <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><span class="home-copy"><strong>Paiements</strong><small>Voir les paiements confirmés</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><span class="home-copy"><strong>Offres</strong><small>Gérer les services et les tarifs</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><span class="home-copy"><strong>Paramètres</strong><small>Configurer les coordonnées</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile owner-only" data-section="team" type="button"><span class="home-icon">♙</span><span class="home-copy"><strong>Gestion des administrateurs</strong><small>Créer et gérer les accès de l’équipe</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="information" type="button"><span class="home-icon">ⓘ</span><span class="home-copy"><strong>Informations générales</strong><small>Comprendre chaque rubrique de STREAM242</small></span><span class="home-arrow">›</span></button>
       </div>
     </section>
@@ -398,6 +399,33 @@ label{font-size:13px;color:#ccc}
       <div class="finance-panel"><h2>WhatsApp Business STREAM242</h2><label for="whatsappBusinessInput">Numéro WhatsApp Business (avec indicatif)</label><input id="whatsappBusinessInput" type="tel" placeholder="+242 06 722 43 45"><div id="settingsError" class="finance-error"></div><button id="saveSettingsBtn" type="button">Enregistrer le numéro</button><p class="reminder-note">Tu pourras modifier ce numéro ici sans toucher au code.</p></div>
     </section>
 
+    <section id="teamSection" class="hidden">
+      <div class="topline"><div><h1>Gestion des administrateurs</h1><p>Crée des accès individuels et limite les rubriques accessibles à chaque membre de l’équipe.</p></div><button id="refreshTeamBtn" class="secondary" type="button">Actualiser</button></div>
+      <div class="finance-panel">
+        <h2>Ajouter un administrateur</h2>
+        <form id="teamCreateForm">
+          <label>Nom affiché</label><input name="displayName" required maxlength="80" placeholder="Ex. : Agent commercial">
+          <label>Identifiant de connexion</label><input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9._-]+" placeholder="ex. agent.commandes">
+          <label>Mot de passe temporaire (12 caractères minimum)</label><input name="password" type="password" required minlength="12" autocomplete="new-password">
+          <p class="reminder-note">Transmets-lui ses identifiants en privé. Il ne doit pas utiliser ton compte propriétaire.</p>
+          <h3>Autorisations</h3>
+          <div class="team-permissions">
+            <label><input type="checkbox" name="permissions" value="orders" checked> Commandes et commandes en attente</label>
+            <label><input type="checkbox" name="permissions" value="subscriptions"> Abonnements</label>
+            <label><input type="checkbox" name="permissions" value="stock"> Stock</label>
+            <label><input type="checkbox" name="permissions" value="customers"> Clients</label>
+            <label><input type="checkbox" name="permissions" value="payments"> Paiements</label>
+            <label><input type="checkbox" name="permissions" value="finance"> Finances</label>
+            <label><input type="checkbox" name="permissions" value="offers"> Offres</label>
+            <label><input type="checkbox" name="permissions" value="settings"> Paramètres</label>
+          </div>
+          <div id="teamCreateError" class="finance-error"></div>
+          <button id="teamCreateBtn" type="submit">Créer l’accès</button>
+        </form>
+      </div>
+      <h2>Comptes de l’équipe</h2><div id="teamList"></div><div id="teamError" class="finance-error"></div>
+    </section>
+
     <section id="informationSection" class="hidden">
       <div class="topline"><div><h1>Informations générales</h1><p>Guide de l'espace administrateur STREAM242 : rôle et contenu de chaque rubrique.</p></div></div>
       <div class="info-guide-intro"><strong>Bienvenue dans le guide STREAM242</strong><p>Retrouve ici l'explication des différentes rubriques de ton espace administrateur, leur utilité et les informations que tu peux y consulter ou gérer.</p></div>
@@ -455,8 +483,49 @@ const subscriptionsList=document.getElementById("subscriptionsList");
 
 let allSubscriptions=[];
 let currentSubscriptionFilter="all";
+let currentAdmin={role:"owner",permissions:[]};
+const permissionLabels={orders:"Commandes",subscriptions:"Abonnements",stock:"Stock",customers:"Clients",payments:"Paiements",finance:"Finances",offers:"Offres",settings:"Paramètres"};
+function applyAdminAccess(){
+  const owner=currentAdmin.role==="owner";
+  document.querySelectorAll(".owner-only").forEach(el=>el.classList.toggle("hidden",!owner));
+  const sectionMap={orders:"orders",pending:"orders",subscriptions:"subscriptions",stock:"stock",finance:"finance",customers:"customers",payments:"payments",prices:"offers",settings:"settings"};
+  document.querySelectorAll("#homeSection [data-section]").forEach(tile=>{
+    const section=tile.dataset.section, permission=sectionMap[section];
+    if(permission)tile.classList.toggle("hidden",!owner&&!currentAdmin.permissions.includes(permission));
+  });
+}
+async function loadTeam(){
+  const host=document.getElementById("teamList"),error=document.getElementById("teamError");host.textContent="Chargement...";error.textContent="";
+  try{const response=await fetch("/api/admin/team");const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement impossible.");host.replaceChildren();
+    if(!data.admins.length){addText(host,"p","Aucun autre administrateur pour le moment.","empty");return;}
+    data.admins.forEach(admin=>{
+      const card=document.createElement("article");card.className="finance-panel";
+      const head=document.createElement("div");head.className="topline";const title=document.createElement("div");addText(title,"strong",admin.displayName);addText(title,"small","Identifiant : "+admin.username);const status=document.createElement("span");status.className="status "+(admin.active?"status-good":"status-neutral");status.textContent=admin.active?"Actif":"Désactivé";head.append(title,status);card.append(head);
+      addText(card,"p","Accès : "+admin.permissions.map(p=>permissionLabels[p]||p).join(", "));
+      const controls=document.createElement("div");controls.className="team-permissions";
+      Object.entries(permissionLabels).forEach(([key,label])=>{const wrap=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.checked=admin.permissions.includes(key);input.disabled=!admin.active;input.addEventListener("change",()=>updateTeamPermissions(admin.id,controls));wrap.append(input,document.createTextNode(" "+label));wrap.dataset.permission=key;controls.append(wrap);});
+      card.append(controls);
+      const disable=document.createElement("button");disable.type="button";disable.className="secondary";disable.textContent=admin.active?"Désactiver cet accès":"Accès désactivé";disable.disabled=!admin.active;disable.addEventListener("click",()=>disableTeamAdmin(admin.id));card.append(disable);host.append(card);
+    });
+  }catch(e){host.replaceChildren();error.textContent=e.message||"Erreur de chargement.";}
+}
+async function createTeamAdmin(event){
+  event.preventDefault();const form=event.currentTarget,button=document.getElementById("teamCreateBtn"),error=document.getElementById("teamCreateError");error.textContent="";button.disabled=true;
+  try{const values=Object.fromEntries(new FormData(form).entries());const permissions=[...form.querySelectorAll('input[name="permissions"]:checked')].map(x=>x.value);const payload={displayName:form.elements.displayName.value.trim(),username:form.elements.username.value.trim(),password:form.elements.password.value,permissions};
+    const response=await fetch("/api/admin/team",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Création impossible.");form.reset();form.querySelector('input[value="orders"]').checked=true;await loadTeam();error.textContent="Compte administrateur créé.";
+  }catch(e){error.textContent=e.message||"Création impossible.";}finally{button.disabled=false;}
+}
+async function updateTeamPermissions(id,container){
+  const permissions=[...container.querySelectorAll("label")].filter(label=>label.querySelector("input").checked).map(label=>label.dataset.permission);
+  try{const response=await fetch("/api/admin/team",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,permissions})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Modification impossible.");await loadTeam();}catch(e){document.getElementById("teamError").textContent=e.message;await loadTeam();}
+}
+async function disableTeamAdmin(id){
+  if(!window.confirm("Désactiver cet accès ? La personne ne pourra plus se connecter."))return;
+  try{const response=await fetch("/api/admin/team",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Désactivation impossible.");await loadTeam();}catch(e){document.getElementById("teamError").textContent=e.message;}
+}
 
 function showLogin(){
+  currentAdmin={role:"owner",permissions:[]};
   loginSection.classList.remove("hidden");
   dashboard.classList.add("hidden");
   logoutBtn.classList.add("hidden");
@@ -1027,7 +1096,7 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","information"];
+  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","team","information"];
   document.getElementById("homeSection").classList.toggle("hidden",name!=="home");
   sections.forEach(section=>{
     const element=document.getElementById(section+"Section");
@@ -1042,6 +1111,7 @@ function showSection(name){
   if(name==="payments")loadPayments();
   if(name==="prices")loadPrices();
   if(name==="settings")loadSettings();
+  if(name==="team")loadTeam();
 }
 document.querySelectorAll("#homeSection [data-section]").forEach(tile=>tile.addEventListener("click",()=>showSection(tile.dataset.section)));
 document.getElementById("returnHomeBtn").addEventListener("click",()=>showSection("home"));
@@ -1049,6 +1119,8 @@ document.getElementById("refreshPendingBtn").addEventListener("click",loadOrders
 document.getElementById("refreshStockBtn").addEventListener("click",loadStock);
 document.getElementById("stockCreateForm").addEventListener("submit",createStockAccount);
 document.getElementById("refreshSettingsBtn").addEventListener("click",loadSettings);
+document.getElementById("refreshTeamBtn").addEventListener("click",loadTeam);
+document.getElementById("teamCreateForm").addEventListener("submit",createTeamAdmin);
 document.getElementById("saveSettingsBtn").addEventListener("click",saveSettings);
 document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices);
 document.getElementById("savePricesBtn").addEventListener("click",savePrices);
@@ -1090,7 +1162,8 @@ document.getElementById("loginForm").addEventListener("submit",async event=>{
       throw new Error(result.error||"Connexion impossible.");
     }
     document.getElementById("password").value="";
-    showDashboard();
+    currentAdmin={role:result.role||"owner",permissions:result.permissions||[]};
+    showDashboard();applyAdminAccess();
     showSection("home");
     await loadOrders();
   }catch(e){
@@ -1110,7 +1183,8 @@ logoutBtn.addEventListener("click",async()=>{
     const response=await fetch("/api/admin/session");
     const result=await response.json();
     if(result.authenticated){
-      showDashboard();
+      currentAdmin={role:result.role||"owner",permissions:result.permissions||[]};
+      showDashboard();applyAdminAccess();
       showSection("home");
       await loadOrders();
       return;
