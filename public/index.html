@@ -233,7 +233,7 @@ function renderCart(){
  area.innerHTML=`
  <div class="cart-list">${cart.map((item,index)=>{
   const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);
-  return `<div class="cart-item"><div><strong>${service.name} — ${offer?.name||"Formule"}</strong><small>Durée : ${item.duration} · ${money(offerPrice(offer,item.duration))}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
+  return `<div class="cart-item"><div><strong>${service.name} — ${escapeText(offer?.name||"Formule")}</strong><small>Durée : ${item.duration} · ${money(offerPrice(offer,item.duration))}</small></div><button class="remove" onclick="removeItem(${index})">Retirer</button></div>`;
  }).join("")}</div>
  <div class="cart-total"><span>Total à payer</span><strong>${money(cartTotal())}</strong></div>
  <div class="cart-actions"><button class="secondary" onclick="clearCart()">Vider le panier</button><button class="secondary" onclick="closeModal('cartOverlay')">Continuer</button></div>
@@ -243,7 +243,7 @@ function removeItem(index){cart.splice(index,1);saveCart();updateCount();renderC
 function clearCart(){cart=[];saveCart();updateCount();renderCart();showToast("Panier vidé");}
 
 function makeSummary(){
- return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);return `<div class="summary-line"><span>${service.name} — ${offer?.name||"Formule"} — ${item.duration}</span><strong>${money(offerPrice(offer,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
+ return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);return `<div class="summary-line"><span>${service.name} — ${escapeText(offer?.name||"Formule")} — ${item.duration}</span><strong>${money(offerPrice(offer,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
 }
 async function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide","warning");return;}
