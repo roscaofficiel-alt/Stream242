@@ -29,11 +29,11 @@ La branche `client-portal-2026` contient le premier lot du nouvel espace client.
 Fonctions ajoutées dans ce lot :
 - Création de compte avec prénom, nom, numéro WhatsApp et PIN à 6 chiffres.
 - Connexion par numéro WhatsApp et PIN.
-- Hash du PIN avec PBKDF2-SHA-256, sel individuel et 120 000 itérations.
+- Hash du PIN avec PBKDF2-SHA-256, sel individuel et 100 000 itérations (valeur réellement utilisée par le code).
 - Blocage temporaire après cinq échecs de connexion.
 - Cookie de session HTTP-only, Secure, SameSite=Lax, durée de 30 jours.
 - Changement du PIN avec vérification de l'ancien PIN.
-- Modification du prénom et du nom.
+- Consultation du profil ; les corrections du prénom, du nom et du numéro WhatsApp passent par l'assistance après vérification. Le changement de PIN est disponible depuis l'espace client.
 - Consultation des commandes du compte connecté et des abonnements liés.
 - Renouvellement d’un abonnement depuis l’historique, avec création d’une nouvelle commande et message WhatsApp prérempli.
 - Alerte dans l’espace client lorsqu’un abonnement arrive à expiration dans les trois jours.
@@ -54,7 +54,7 @@ Pour éviter qu'une personne puisse revendiquer l'historique d'un autre client e
 - `POST /api/client/login`
 - `GET /api/client/session`
 - `POST /api/client/logout`
-- `PUT /api/client/profile`
+- `PUT /api/client/profile` : route volontairement refusée (403) tant que le parcours de vérification d'identité pour les corrections de profil n'est pas mis en place.
 - `POST /api/client/change-pin`
 - `GET /api/client/orders`
 - `POST /api/client/renew`
