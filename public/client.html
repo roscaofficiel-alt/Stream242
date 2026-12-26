@@ -28,7 +28,7 @@ body.booting>header,body.booting>main,body.booting>footer{visibility:hidden!impo
 .intro-splash.show{opacity:1;visibility:visible}
 .intro-splash>div{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:20px;transform:translateZ(0)}
 .intro-splash.is-closing .intro-logo{opacity:0!important;animation:none!important;visibility:hidden!important}
-.intro-splash.text-welcome .intro-logo{display:none!important;opacity:0!important;visibility:hidden!important}
+.intro-splash.text-welcome .intro-logo{display:none!important;opacity:0!important;visibility:hidden!important}.intro-splash.text-welcome .intro-logo{display:block!important;opacity:1!important;visibility:visible!important;animation:introWelcomeLogo .75s .18s both!important}
 .intro-logo{font-size:clamp(38px,10vw,68px);font-weight:950;letter-spacing:-3px;color:#fff;text-align:center;white-space:nowrap;text-shadow:0 0 28px #a51b24,0 8px 30px #000;transform-origin:center;will-change:transform,opacity;backface-visibility:hidden;transform:translate3d(0,0,0) scale(.7)}
 .intro-logo span{color:#ed1c2a;text-shadow:0 0 18px #ff1c43aa,0 0 55px #e51c3d66}
 .intro-splash.cinematic .intro-logo{animation:introCinematicZoom 6.8s cubic-bezier(.22,.72,.18,1) both}
