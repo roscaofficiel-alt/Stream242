@@ -370,6 +370,43 @@ async function requireAdmin(request, env) {
   } catch { return false; }
 }
 
+
+async function ensureClientAuthTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_auth (
+    customer_id TEXT PRIMARY KEY, pin_hash TEXT NOT NULL, pin_salt TEXT NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
+    session_version INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+async function hashClientPin(pin,salt) {
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:120000,hash:"SHA-256"},key,256);
+  return base64urlEncode(new Uint8Array(bits));
+}
+async function createClientSession(secret,customerId,sessionVersion) {
+  const encoded=base64urlEncode(new TextEncoder().encode(JSON.stringify({sub:"client",customerId,sessionVersion,exp:Math.floor(Date.now()/1000)+2592000,nonce:crypto.randomUUID()})));
+  const key=await getSigningKey(secret),signature=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(encoded));
+  return encoded+"."+base64urlEncode(new Uint8Array(signature));
+}
+async function getClientSession(request,env) {
+  try {
+    const secret=env.ADMIN_SESSION_SECRET||"",cookie=request.headers.get("Cookie")||"",match=cookie.match(/(?:^|;\\s*)stream242_client=([^;]+)/);
+    if(!secret||!match)return null;
+    const parts=match[1].split(".");if(parts.length!==2)return null;
+    const key=await getSigningKey(secret),valid=await crypto.subtle.verify("HMAC",key,base64urlDecode(parts[1]),new TextEncoder().encode(parts[0]));
+    if(!valid)return null;
+    const payload=JSON.parse(new TextDecoder().decode(base64urlDecode(parts[0])));
+    if(payload.sub!=="client"||!payload.customerId||Number(payload.exp)<=Math.floor(Date.now()/1000))return null;
+    await ensureClientAuthTables(env);
+    const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,a.session_version FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.id=?`).bind(payload.customerId).first();
+    if(!row||Number(row.session_version)!==Number(payload.sessionVersion))return null;
+    return {id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp,sessionVersion:Number(row.session_version)};
+  } catch{return null;}
+}
+function clientSessionCookie(token){return `stream242_client=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`;}
+function clientPublicData(client){return {id:client.id,firstName:client.firstName,lastName:client.lastName,whatsapp:client.whatsapp};}
+
 // Conversion des durées en nombre de mois
 function getDurationMonths(duration) {
   const match = String(duration || "").match(/^(\d+)\s*mois$/i);
@@ -583,23 +620,95 @@ export default {
       catch { return json({error:"Impossible de récupérer les tarifs."},500); }
     }
 
+
+    if (url.pathname === "/api/client/register" && request.method === "POST") {
+      try {
+        const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
+        if(!firstName||!lastName||whatsapp.length<8||whatsapp.length>15||!/^\\d{6}$/.test(pin))return json({error:"Renseignez vos nom, prénom, numéro WhatsApp et un PIN de 6 chiffres."},400);
+        await ensureOrdersTable(env);await ensureClientAuthTables(env);
+        const existing=await env.DB.prepare("SELECT id FROM customers WHERE whatsapp=?").bind(whatsapp).first();
+        if(existing)return json({error:"Ce numéro est déjà associé à un dossier client. Contactez STREAM242 pour sécuriser la création de votre accès."},409);
+        const customerId=crypto.randomUUID(),salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),pinHash=await hashClientPin(pin,salt);
+        await env.DB.batch([env.DB.prepare("INSERT INTO customers (id,first_name,last_name,whatsapp) VALUES (?,?,?,?)").bind(customerId,firstName,lastName,whatsapp),env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt)]);
+        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName,lastName,whatsapp};
+        return json({success:true,client:clientPublicData(client),message:"Compte créé. Conservez votre PIN à 6 chiffres et ne le partagez avec personne."},201,{"Set-Cookie":clientSessionCookie(token)});
+      } catch{return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
+    }
+
+    if (url.pathname === "/api/client/login" && request.method === "POST") {
+      try {
+        const body=await request.json(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
+        if(whatsapp.length<8||whatsapp.length>15||!/^\\d{6}$/.test(pin))return json({error:"Numéro WhatsApp ou PIN invalide."},400);
+        await ensureClientAuthTables(env);
+        const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,a.pin_hash,a.pin_salt,a.failed_attempts,a.locked_until,a.session_version FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.whatsapp=?`).bind(whatsapp).first();
+        if(!row)return json({error:"Numéro WhatsApp ou PIN incorrect."},401);
+        if(Number(row.locked_until||0)>Date.now())return json({error:"Trop de tentatives. Réessayez dans quelques minutes."},429);
+        const valid=await sameSecret(await hashClientPin(pin,row.pin_salt),row.pin_hash);
+        if(!valid){
+          const attempts=Number(row.failed_attempts||0)+1,lockedUntil=attempts>=5?Date.now()+15*60*1000:0;
+          await env.DB.prepare("UPDATE client_auth SET failed_attempts=?,locked_until=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(lockedUntil?0:attempts,lockedUntil,row.id).run();
+          return json({error:lockedUntil?"Trop de tentatives. Votre accès est temporairement bloqué.":"Numéro WhatsApp ou PIN incorrect."},lockedUntil?429:401);
+        }
+        await env.DB.prepare("UPDATE client_auth SET failed_attempts=0,locked_until=0,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(row.id).run();
+        const client={id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp},token=await createClientSession(env.ADMIN_SESSION_SECRET||"",row.id,Number(row.session_version||1));
+        return json({success:true,client:clientPublicData(client)},200,{"Set-Cookie":clientSessionCookie(token)});
+      } catch{return json({error:"Impossible de se connecter pour le moment."},500);}
+    }
+
+    if (url.pathname === "/api/client/session" && request.method === "GET") {
+      const client=await getClientSession(request,env);
+      return client?json({success:true,client:clientPublicData(client)}):json({success:false},401);
+    }
+    if (url.pathname === "/api/client/logout" && request.method === "POST") {
+      return json({success:true},200,{"Set-Cookie":"stream242_client=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"});
+    }
+    if (url.pathname === "/api/client/profile" && request.method === "PUT") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour continuer."},401);
+      try{
+        const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase();
+        if(!firstName||!lastName)return json({error:"Le nom et le prénom sont obligatoires."},400);
+        await env.DB.prepare("UPDATE customers SET first_name=?,last_name=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(firstName,lastName,client.id).run();
+        return json({success:true,client:{...clientPublicData(client),firstName,lastName}});
+      }catch{return json({error:"Impossible de modifier le profil."},500);}
+    }
+    if (url.pathname === "/api/client/change-pin" && request.method === "POST") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour continuer."},401);
+      try{
+        const body=await request.json(),oldPin=String(body.oldPin||""),newPin=String(body.newPin||"");
+        if(!/^\\d{6}$/.test(oldPin)||!/^\\d{6}$/.test(newPin))return json({error:"Les PIN doivent contenir exactement 6 chiffres."},400);
+        const row=await env.DB.prepare("SELECT pin_hash,pin_salt,session_version FROM client_auth WHERE customer_id=?").bind(client.id).first();
+        if(!row||!await sameSecret(await hashClientPin(oldPin,row.pin_salt),row.pin_hash))return json({error:"L'ancien PIN est incorrect."},401);
+        const salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),hash=await hashClientPin(newPin,salt),version=Number(row.session_version||1)+1;
+        await env.DB.prepare("UPDATE client_auth SET pin_hash=?,pin_salt=?,session_version=?,failed_attempts=0,locked_until=0,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(hash,salt,version,client.id).run();
+        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",client.id,version);
+        return json({success:true,message:"Votre PIN a été modifié."},200,{"Set-Cookie":clientSessionCookie(token)});
+      }catch{return json({error:"Impossible de modifier le PIN."},500);}
+    }
+    if (url.pathname === "/api/client/orders" && request.method === "GET") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour consulter vos commandes."},401);
+      try{
+        await ensureOrdersTable(env);
+        const result=await env.DB.prepare("SELECT id,items_json,total_xaf,payment_status,activation_status,created_at FROM orders WHERE customer_id=? ORDER BY created_at DESC").bind(client.id).all(),orders=[];
+        for(const row of result.results||[]){
+          let items=[];try{items=JSON.parse(row.items_json||"[]");}catch{}
+          const subs=await env.DB.prepare("SELECT id,service_name,duration,activation_date,expiration_date,status FROM subscriptions WHERE order_id=? ORDER BY created_at ASC").bind(row.id).all();
+          orders.push({id:row.id,total:Number(row.total_xaf||0),status:row.payment_status==="confirmed"?"confirmed":"pending",activationStatus:row.activation_status,createdAt:row.created_at,items:items.map(item=>({name:item.name,duration:item.duration,price:Number(item.price||0)})),subscriptions:(subs.results||[]).map(s=>({id:s.id,serviceName:s.service_name,duration:s.duration,activationDate:s.activation_date,expirationDate:s.expiration_date,status:new Date(s.expiration_date+"T23:59:59").getTime()<Date.now()?"expired":"active"}))});
+        }
+        return json({success:true,orders});
+      }catch{return json({error:"Impossible de récupérer vos commandes."},500);}
+    }
+
     // Création d'une commande client
     if (url.pathname === "/api/orders" && request.method === "POST") {
       try {
         const body = await request.json();
 
-        const firstName = String(body.firstName || "").trim();
-        const lastName = String(body.lastName || "").trim();
-        const whatsapp = String(body.whatsapp || "").trim();
-        const items = body.items;
+        const client=await getClientSession(request,env);
+        if(!client)return json({error:"Connectez-vous avant de passer une commande."},401);
+        const firstName=client.firstName,lastName=client.lastName,whatsapp=client.whatsapp;
+        const items=body.items;
 
-        if (
-          !firstName ||
-          !lastName ||
-          !whatsapp ||
-          !Array.isArray(items) ||
-          items.length === 0
-        ) {
+        if (!Array.isArray(items) || items.length === 0) {
           return json(
             { error: "Informations de commande incomplètes." },
             400
@@ -608,17 +717,7 @@ export default {
 
         await ensureOrdersTable(env);
 
-        const customerId = crypto.randomUUID();
-        const customer = await env.DB.prepare(`
-          INSERT INTO customers (id, first_name, last_name, whatsapp)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT(whatsapp) DO UPDATE SET
-            first_name = excluded.first_name,
-            last_name = excluded.last_name,
-            updated_at = CURRENT_TIMESTAMP
-          RETURNING id
-        `).bind(customerId, firstName, lastName, whatsapp).first();
-        if (!customer?.id) return json({ error: "Impossible de créer la fiche client." }, 500);
+        const customer={id:client.id};
 
         const id = crypto.randomUUID();
 
