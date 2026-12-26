@@ -330,7 +330,7 @@ async function ensureAdminUsersTable(env) {
   )`).run();
 }
 
-const ADMIN_PERMISSION_KEYS = ["orders","subscriptions","stock","customers","payments","finance","offers","settings"];
+const ADMIN_PERMISSION_KEYS = ["orders","subscriptions","stock","customers","payments","finance","offers","settings","analytics"];
 
 async function hashAdminPassword(password, salt) {
   const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
@@ -367,7 +367,7 @@ async function requireAdmin(request, env) {
     if (!user || Number(user.active) !== 1) return false;
     let permissions=[]; try { permissions=JSON.parse(user.permissions_json||"[]"); } catch {}
     const path = new URL(request.url).pathname;
-    const permission = path.includes("/orders") ? "orders" : path.includes("/subscriptions") ? "subscriptions" : path.includes("/stock") ? "stock" : path.includes("/customers") ? "customers" : path.includes("/payments") ? "payments" : path.includes("/finance") ? "finance" : (path.includes("/offers") || path.includes("/prices") || path.includes("/service-visibility")) ? "offers" : path.includes("/settings") ? "settings" : "";
+    const permission = path.includes("/orders") ? "orders" : path.includes("/subscriptions") ? "subscriptions" : path.includes("/stock") ? "stock" : path.includes("/customers") ? "customers" : path.includes("/payments") ? "payments" : path.includes("/finance") ? "finance" : (path.includes("/offers") || path.includes("/prices") || path.includes("/service-visibility")) ? "offers" : path.includes("/settings") ? "settings" : path.includes("/analytics") ? "analytics" : "";
     return Boolean(permission && permissions.includes(permission));
   } catch { return false; }
 }
@@ -384,6 +384,19 @@ async function ensureClientAuthTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_approvals (
     customer_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_events (
+    customer_id TEXT PRIMARY KEY, registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`INSERT OR IGNORE INTO client_registration_events (customer_id,registered_at)
+    SELECT customer_id,created_at FROM client_auth`).run();
+}
+async function ensureAnalyticsTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS site_visits (
+    id TEXT PRIMARY KEY, visitor_id TEXT NOT NULL, page_path TEXT NOT NULL,
+    visited_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_date ON site_visits(visited_at)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_visitor ON site_visits(visitor_id,visited_at)").run();
 }
 async function hashClientPin(pin,salt) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
@@ -627,6 +640,18 @@ export default {
     }
 
 
+    if (url.pathname === "/api/analytics/visit" && request.method === "POST") {
+      try{
+        const body=await request.json(),visitorId=String(body.visitorId||""),pagePath=String(body.path||"/").split("?")[0];
+        if(!/^[a-zA-Z0-9_-]{12,80}$/.test(visitorId))return json({error:"Identifiant de visite invalide."},400);
+        await ensureAnalyticsTables(env);
+        const recent=await env.DB.prepare("SELECT id FROM site_visits WHERE visitor_id=? AND visited_at>=datetime('now','-30 minutes') LIMIT 1").bind(visitorId).first();
+        if(recent)return json({success:true,recorded:false});
+        await env.DB.prepare("INSERT INTO site_visits (id,visitor_id,page_path) VALUES (?,?,?)").bind(crypto.randomUUID(),visitorId,pagePath==="/client.html"?"/client.html":"/").run();
+        return json({success:true,recorded:true});
+      }catch{return json({error:"Statistiques momentanément indisponibles."},500);}
+    }
+
     if (url.pathname === "/api/client/register" && request.method === "POST") {
       try {
         const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
@@ -641,6 +666,7 @@ export default {
         }else{
           await env.DB.batch([env.DB.prepare("INSERT INTO customers (id,first_name,last_name,whatsapp) VALUES (?,?,?,?)").bind(customerId,firstName,lastName,whatsapp),env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt)]);
         }
+        await env.DB.prepare("INSERT OR IGNORE INTO client_registration_events (customer_id,registered_at) SELECT customer_id,created_at FROM client_auth WHERE customer_id=?").bind(customerId).run();
         const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName:existing?.first_name||firstName,lastName:existing?.last_name||lastName,whatsapp};
         return json({success:true,client:clientPublicData(client),message:"Compte créé. Conservez votre PIN à 6 chiffres et ne le partagez avec personne."},201,{"Set-Cookie":clientSessionCookie(token)});
       } catch{return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
@@ -1468,6 +1494,26 @@ total: subscriptions.length,
           hasClientAccount:Boolean(row.account_id), isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les clients." }, 500); }
+    }
+
+    if (url.pathname === "/api/admin/analytics" && request.method === "GET") {
+      if(!(await requireAdmin(request,env)))return json({error:"Accès non autorisé."},401);
+      try{
+        await ensureOrdersTable(env);await ensureAnalyticsTables(env);await ensureClientAuthTables(env);
+        const [audience,registrations,buyers,orders,revenue,repeatBuyers,activeSubs,monthlyRegistrations,monthlySales]=await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS visits,COUNT(DISTINCT visitor_id) AS visitors FROM site_visits").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM client_registration_events").first(),
+          env.DB.prepare("SELECT COUNT(DISTINCT customer_id) AS total FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM orders WHERE COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT COALESCE(SUM(p.amount_xaf),0) AS total FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM (SELECT customer_id FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0 GROUP BY customer_id HAVING COUNT(*)>=2)").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM subscriptions s JOIN orders o ON o.id=s.order_id WHERE COALESCE(o.is_test,0)=0 AND date(s.expiration_date)>=date('now')").first(),
+          env.DB.prepare("SELECT substr(registered_at,1,7) AS month,COUNT(*) AS total FROM client_registration_events GROUP BY substr(registered_at,1,7) ORDER BY month DESC LIMIT 12").all(),
+          env.DB.prepare("SELECT substr(p.paid_at,1,7) AS month,COUNT(*) AS payments,COALESCE(SUM(p.amount_xaf),0) AS revenue FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0 GROUP BY substr(p.paid_at,1,7) ORDER BY month DESC LIMIT 12").all()
+        ]);
+        const visitors=Number(audience?.visitors||0),buyersCount=Number(buyers?.total||0);
+        return json({success:true,summary:{visits:Number(audience?.visits||0),visitors,registrations:Number(registrations?.total||0),buyers:buyersCount,orders:Number(orders?.total||0),revenue:Number(revenue?.total||0),repeatBuyers:Number(repeatBuyers?.total||0),activeSubscriptions:Number(activeSubs?.total||0),conversion:visitors?Number((buyersCount/visitors*100).toFixed(1)):0},monthlyRegistrations:monthlyRegistrations.results||[],monthlySales:monthlySales.results||[]});
+      }catch{return json({error:"Impossible de charger les statistiques."},500);}
     }
 
     if (url.pathname === "/api/admin/customers/approve-registration" && request.method === "POST") {
