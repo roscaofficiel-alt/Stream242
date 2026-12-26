@@ -660,7 +660,7 @@ function renderOrders(orders,target=ordersList){
     customerOrders.forEach(order=>{
       const card=document.createElement("article");card.className="order customer-order-item";
       const head=document.createElement("div");head.className="orderhead";
-      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));if(order.isTest)addText(identity,"span","COMMANDE TEST","status status-wait");
+      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));if(order.isTest)addText(identity,"span","COMMANDE TEST","status status-wait");if(order.isRenewal)addText(identity,"span","RENOUVELLEMENT","status status-neutral");
       const totalBox=document.createElement("div");totalBox.style.textAlign="right";addText(totalBox,"div","MONTANT TOTAL","total-label");addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
       head.append(identity,totalBox);card.appendChild(head);
       const body=document.createElement("div");body.className="orderbody";addText(body,"div","ABONNEMENTS COMMANDÉS","items-title");
@@ -938,6 +938,8 @@ function renderAnalytics(data){
     ["COMMANDES RÉELLES",Number(s.orders||0).toLocaleString("fr-FR")],
     ["CHIFFRE D'AFFAIRES",formatMoney(s.revenue)],
     ["CLIENTS RÉCURRENTS",Number(s.repeatBuyers||0).toLocaleString("fr-FR")],
+    ["RENOUVELLEMENTS",Number(s.renewals||0).toLocaleString("fr-FR")],
+    ["PANIER MOYEN",formatMoney(s.averageBasket)],
     ["ABONNEMENTS ACTIFS",Number(s.activeSubscriptions||0).toLocaleString("fr-FR")],
     ["CONVERSION VISITEUR → ACHETEUR",Number(s.conversion||0).toLocaleString("fr-FR")+" %"]
   ];
