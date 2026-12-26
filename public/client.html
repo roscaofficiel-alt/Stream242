@@ -28,7 +28,7 @@ footer{text-align:center;color:#666;font-size:11px;padding:25px;border-top:1px s
 <div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo" id="introTitle">STREAM<span>242</span></div><span class="intro-caption">VOTRE EXPÉRIENCE COMMENCE ICI</span></div></div>
 <header>
  <a class="logo" href="index.html" style="color:white;text-decoration:none">STREAM<span>242</span></a>
- <div class="menu-wrap">
+ <div class="menu-wrap" id="clientMenuWrap" style="display:none">
   <button class="menu-btn" aria-label="Ouvrir le menu" onclick="toggleMenu()">☰</button>
   <nav class="menu" id="menu">
    <a href="index.html">Boutique</a>
@@ -123,7 +123,7 @@ function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section")
 async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
 function playIntro(title="STREAM242",force=false){
  return new Promise(resolve=>{
-  try{if(!force&&sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return}sessionStorage.setItem("stream242_intro_seen_v2","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");setTimeout(resolve,350)},4650);}catch(e){resolve()}
+  try{if(!force&&sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return}sessionStorage.setItem("stream242_intro_seen_v2","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");setTimeout(resolve,350)},3150);}catch(e){resolve()}
  });
 }
 function trackVisit(){
@@ -134,7 +134,7 @@ function trackVisit(){
  }catch(e){}
 }
 async function boot(){await loadPublic();await playIntro();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden");setAuthMode(new URLSearchParams(location.search).get("mode")==="register"?"register":"login")}}
-async function enterClient(){const destination=new URLSearchParams(location.search).get("return");if(destination==="checkout"){location.replace("index.html?checkout=1");return}if(destination==="shop"){location.replace("index.html");return}$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders()}
+async function enterClient(){const destination=new URLSearchParams(location.search).get("return");if(destination==="checkout"){location.replace("index.html?checkout=1");return}if(destination==="shop"){location.replace("index.html");return}$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("clientMenuWrap").style.display="block";$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders()}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=d.client;await enterClient()}catch(err){message(err.message)}});
 $("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;message(d.message,"success");await enterClient()}catch(err){message(err.message)}});
 async function loadOrders(){try{const d=await api("/api/client/orders");orders=d.orders||[];renderOrders()}catch(err){$("ordersList").innerHTML='<div class="panel error">'+escapeHtml(err.message)+'</div>';$("latestOrder").innerHTML='<div class="panel" style="color:#999">Aucune commande à afficher.</div>'}}
@@ -166,7 +166,7 @@ function renderOrders(){const html=orders.length?orders.map(orderHtml).join(""):
 function fillProfile(){if(!client)return;$("profileFirst").value=client.firstName;$("profileLast").value=client.lastName;$("profilePhone").value=client.whatsapp}
 $("profileForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/client/profile",{method:"PUT",body:JSON.stringify({firstName:$("profileFirst").value,lastName:$("profileLast").value})});client=d.client;$("welcomeName").textContent=client.firstName+" "+client.lastName;message("Vos informations ont été mises à jour.","success","profileMessage")}catch(err){message(err.message,"error","profileMessage")}});
 $("pinForm").addEventListener("submit",async e=>{e.preventDefault();const n=$("newPin").value;if(n!==$("newPin2").value){message("La confirmation du nouveau PIN ne correspond pas.","error","pinMessage");return}try{const d=await api("/api/client/change-pin",{method:"POST",body:JSON.stringify({oldPin:$("oldPin").value,newPin:n})});$("pinForm").reset();message(d.message,"success","pinMessage")}catch(err){message(err.message,"error","pinMessage")}});
-async function logout(){try{await api("/api/client/logout",{method:"POST",body:"{}"})}catch{}client=null;orders=[];$("clientView").classList.add("hidden");$("authView").classList.remove("hidden");setAuthMode("login")}
+async function logout(){try{await api("/api/client/logout",{method:"POST",body:"{}"})}catch{}client=null;orders=[];$("clientMenuWrap").style.display="none";$("clientView").classList.add("hidden");$("authView").classList.remove("hidden");setAuthMode("login")}
 function contactSupport(){if(!whatsappBusiness){alert("Le contact WhatsApp est indisponible pour le moment.");return}location.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent("Bonjour STREAM242, j'ai besoin d'assistance concernant mon compte client.")}
 trackVisit();boot();
 </script>
