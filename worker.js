@@ -1497,6 +1497,7 @@ total: subscriptions.length,
             customers.created_at, customers.updated_at, client_auth.customer_id AS account_id,
             COALESCE(client_auth.is_test,0) AS is_test,
             COUNT(DISTINCT orders.id) AS orders_count,
+            COUNT(DISTINCT CASE WHEN COALESCE(orders.is_test,0)=0 THEN orders.id END) AS real_orders_count,
             COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' AND COALESCE(orders.is_test,0)=0 THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
             MAX(orders.created_at) AS last_order_at
           FROM customers
@@ -1506,7 +1507,7 @@ total: subscriptions.length,
         `).all();
         return json({ success: true, customers: (result.results || []).map(row => ({
           id: row.id, firstName: row.first_name, lastName: row.last_name, whatsapp: row.whatsapp,
-          createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0),
+          createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0), realOrdersCount:Number(row.real_orders_count||0),
           paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at,
           hasClientAccount:Boolean(row.account_id), isTest:Number(row.is_test||0)===1
         })) });
