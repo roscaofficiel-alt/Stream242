@@ -314,6 +314,47 @@ async function sameSecret(a, b) {
   return difference === 0;
 }
 
+async function ensureAdminUsersTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    permissions_json TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
+const ADMIN_PERMISSION_KEYS = ["orders","subscriptions","stock","customers","payments","finance","offers","settings"];
+
+async function hashAdminPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:210000,hash:"SHA-256"},key,256);
+  return base64urlEncode(new Uint8Array(bits));
+}
+
+async function getSessionPayload(request, secret) {
+  try {
+    if (!secret) return null;
+    const cookie = request.headers.get("Cookie") || "";
+    const match = cookie.match(/(?:^|;\\s*)stream242_admin=([^;]+)/);
+    if (!match) return null;
+    const parts = match[1].split(".");
+    if (parts.length !== 2) return null;
+    const key = await getSigningKey(secret);
+    const valid = await crypto.subtle.verify("HMAC",key,base64urlDecode(parts[1]),new TextEncoder().encode(parts[0]));
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(base64urlDecode(parts[0])));
+    if (payload.sub !== "admin" || Number(payload.exp) <= Math.floor(Date.now()/1000)) return null;
+    if (payload.role === "owner" && payload.username) return payload;
+    if (payload.role === "staff" && payload.adminId && payload.username) return payload;
+    return null;
+  } catch { return null; }
+}
+
 async function requireAdmin(request, env) {
   const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
   if (!payload) return false;
