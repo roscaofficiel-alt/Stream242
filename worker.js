@@ -731,7 +731,7 @@ export default {
         for(const row of result.results||[]){
           let items=[];try{items=JSON.parse(row.items_json||"[]");}catch{}
           const subs=await env.DB.prepare("SELECT id,service_name,duration,activation_date,expiration_date,status FROM subscriptions WHERE order_id=? ORDER BY created_at ASC").bind(row.id).all();
-          orders.push({id:row.id,total:Number(row.total_xaf||0),status:row.payment_status==="confirmed"?"confirmed":"pending",activationStatus:row.activation_status,createdAt:row.created_at,items:items.map(item=>({name:item.name,duration:item.duration,price:Number(item.price||0)})),subscriptions:(subs.results||[]).map(s=>({id:s.id,serviceName:s.service_name,duration:s.duration,activationDate:s.activation_date,expirationDate:s.expiration_date,status:new Date(s.expiration_date+"T23:59:59").getTime()<Date.now()?"expired":"active"}))});
+          orders.push({id:row.id,total:Number(row.total_xaf||0),status:row.payment_status==="confirmed"?"confirmed":"pending",activationStatus:row.activation_status,createdAt:row.created_at,items:items.map(item=>({name:item.name,duration:item.duration,price:Number(item.price||0)})),subscriptions:(subs.results||[]).map(s=>({id:s.id,serviceName:s.service_name,duration:s.duration,activationDate:s.activation_date,expirationDate:s.expiration_date,status:(()=>{const end=new Date(s.expiration_date+"T23:59:59").getTime();return end<Date.now()?"expired":end<=Date.now()+3*86400000?"expiring":"active";})()}))});
         }
         return json({success:true,orders});
       }catch{return json({error:"Impossible de récupérer vos commandes."},500);}
