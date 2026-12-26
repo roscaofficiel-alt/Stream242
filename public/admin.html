@@ -211,7 +211,7 @@ label{font-size:13px;color:#ccc}
 /* GUIDE ADMINISTRATEUR */
 .info-guide-intro{background:#171717;border:1px solid #3a2023;border-left:3px solid #c62832;border-radius:12px;padding:16px;margin:12px 0 18px}.info-guide-intro strong{color:#fff;font-size:15px}.info-guide-intro p{color:#bbb;margin:7px 0 0;font-size:13px;line-height:1.6}.info-guide-list{display:grid;grid-template-columns:1fr;gap:11px}.info-guide-card{display:flex;align-items:flex-start;gap:13px;background:#141414;border:1px solid #2e2e2e;border-radius:12px;padding:15px}.info-guide-icon{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#321417;color:#ff6269;font-size:19px}.info-guide-card h2{margin:1px 0 7px;color:#fff;font-size:15px}.info-guide-card p,.info-guide-card li{color:#bdbdbd;font-size:12px;line-height:1.65}.info-guide-card p{margin:0 0 7px}.info-guide-card ul{margin:5px 0 8px;padding-left:18px}.info-guide-card .info-guide-tip{margin-top:8px;color:#f1b0b3}.info-guide-card>div:last-child{min-width:0;flex:1}
 
-.team-permissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px 14px;margin:12px 0 16px}
+.restore-options{margin:14px 0 20px}.restore-options label{min-height:48px}.team-permissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px 14px;margin:12px 0 16px}
 .team-permissions label{display:flex;align-items:center;gap:8px;font-size:13px;color:#e5e5e5;padding:7px 9px;border:1px solid #303030;border-radius:9px;background:#151515}
 .team-permissions input[type="checkbox"]{width:16px;height:16px;min-width:16px;margin:0;accent-color:#e11d2e}
 .owner-only.hidden{display:none!important}
@@ -258,6 +258,7 @@ label{font-size:13px;color:#ccc}
         <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><span class="home-copy"><strong>Offres</strong><small>Gérer les services et les tarifs</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><span class="home-copy"><strong>Paramètres</strong><small>Configurer les coordonnées</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile owner-only" data-section="team" type="button"><span class="home-icon">♙</span><span class="home-copy"><strong>Gestion des administrateurs</strong><small>Créer et gérer les accès de l’équipe</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile owner-only" data-section="restore" type="button"><span class="home-icon">↻</span><span class="home-copy"><strong>Restauration des données</strong><small>Réinitialiser les données de test par rubrique</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="information" type="button"><span class="home-icon">ⓘ</span><span class="home-copy"><strong>Informations générales</strong><small>Comprendre chaque rubrique de STREAM242</small></span><span class="home-arrow">›</span></button>
       </div>
     </section>
@@ -431,6 +432,24 @@ label{font-size:13px;color:#ccc}
       <h2>Comptes de l’équipe</h2><div id="teamList"></div><div id="teamError" class="finance-error"></div>
     </section>
 
+    <section id="restoreSection" class="hidden">
+      <div class="topline"><div><h1>Restauration des données</h1><p>Choisis précisément les données à réinitialiser avant l’ouverture officielle.</p></div></div>
+      <div class="finance-panel">
+        <div class="reminder-note"><strong>Attention :</strong> cette opération supprime définitivement les données sélectionnées. Fais une sauvegarde de la base D1 avant de continuer. Les offres, tarifs, disponibilités, paramètres WhatsApp et comptes administrateurs seront conservés.</div>
+        <h2>Rubriques à réinitialiser</h2>
+        <div class="team-permissions restore-options">
+          <label><input type="checkbox" name="restoreCategories" value="orders"> Commandes, historiques, paiements et abonnements</label>
+          <label><input type="checkbox" name="restoreCategories" value="customers"> Clients enregistrés</label>
+          <label><input type="checkbox" name="restoreCategories" value="finance"> Recettes, achats et dépenses</label>
+          <label><input type="checkbox" name="restoreCategories" value="stock"> Comptes, profils et historique du stock</label>
+        </div>
+        <label for="restoreConfirmInput">Pour confirmer, écris exactement REINITIALISER</label>
+        <input id="restoreConfirmInput" type="text" autocomplete="off" placeholder="REINITIALISER">
+        <div id="restoreMessage" class="finance-error" role="status"></div>
+        <button id="restoreDataBtn" class="danger" type="button">Réinitialiser les rubriques sélectionnées</button>
+      </div>
+    </section>
+
     <section id="informationSection" class="hidden">
       <div class="topline"><div><h1>Informations générales</h1><p>Guide de l'espace administrateur STREAM242 : rôle et contenu de chaque rubrique.</p></div></div>
       <div class="info-guide-intro"><strong>Bienvenue dans le guide STREAM242</strong><p>Retrouve ici l'explication des différentes rubriques de ton espace administrateur, leur utilité et les informations que tu peux y consulter ou gérer.</p></div>
@@ -499,6 +518,27 @@ function applyAdminAccess(){
     const section=tile.dataset.section, permission=sectionMap[section];
     if(permission)tile.classList.toggle("hidden",!owner&&!currentAdmin.permissions.includes(permission));
   });
+}
+async function restoreSelectedData(){
+  const message=document.getElementById("restoreMessage"),button=document.getElementById("restoreDataBtn");
+  const categories=[...document.querySelectorAll('input[name="restoreCategories"]:checked')].map(x=>x.value);
+  message.textContent="";
+  if(currentAdmin.role!=="owner"){message.textContent="Action réservée au propriétaire.";return;}
+  if(!categories.length){message.textContent="Sélectionne au moins une rubrique.";return;}
+  if(document.getElementById("restoreConfirmInput").value.trim()!=="REINITIALISER"){message.textContent="Écris REINITIALISER pour confirmer.";return;}
+  const labels={orders:"commandes, historiques, paiements et abonnements",customers:"clients",finance:"finances",stock:"stock"};
+  const summary=categories.map(x=>labels[x]).join(", ");
+  if(!window.confirm("Dernière confirmation : supprimer définitivement "+summary+" ? Cette action est irréversible."))return;
+  button.disabled=true;
+  try{
+    const response=await fetch("/api/admin/restore",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categories})});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Réinitialisation impossible.");
+    document.querySelectorAll('input[name="restoreCategories"]').forEach(x=>x.checked=false);
+    document.getElementById("restoreConfirmInput").value="";
+    message.textContent="Réinitialisation terminée. Les rubriques sélectionnées sont maintenant vides.";
+  }catch(e){message.textContent=e.message||"Réinitialisation impossible.";}
+  finally{button.disabled=false;}
 }
 async function loadTeam(){
   const host=document.getElementById("teamList"),error=document.getElementById("teamError");host.textContent="Chargement...";error.textContent="";
@@ -1103,7 +1143,8 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","team","information"];
+  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","team","restore","information"];
+  if(name==="restore"&&currentAdmin.role!=="owner"){showSection("home");return;}
   document.getElementById("homeSection").classList.toggle("hidden",name!=="home");
   sections.forEach(section=>{
     const element=document.getElementById(section+"Section");
@@ -1127,6 +1168,7 @@ document.getElementById("refreshStockBtn").addEventListener("click",loadStock);
 document.getElementById("stockCreateForm").addEventListener("submit",createStockAccount);
 document.getElementById("refreshSettingsBtn").addEventListener("click",loadSettings);
 document.getElementById("refreshTeamBtn").addEventListener("click",loadTeam);
+document.getElementById("restoreDataBtn").addEventListener("click",restoreSelectedData);
 document.getElementById("teamCreateForm").addEventListener("submit",createTeamAdmin);
 document.getElementById("saveSettingsBtn").addEventListener("click",saveSettings);
 document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices);
