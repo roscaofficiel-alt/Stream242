@@ -41,7 +41,8 @@ Fonctions ajoutées dans ce lot :
 - Historique conservé, y compris les abonnements expirés.
 - Commandes rattachées au compte connecté ; les coordonnées ne sont plus envoyées par le formulaire de commande.
 - Mode test activable par le propriétaire depuis la fiche client dans l'administration.
-- Les commandes de test sont exclues des totaux de chiffre d'affaires et des montants commerciaux du tableau de bord.\n- Les renouvellements sont identifiés séparément et comptabilisés dans les statistiques de fidélisation.
+- Les commandes de test sont exclues des totaux de chiffre d'affaires et des montants commerciaux du tableau de bord.
+- Les renouvellements sont identifiés séparément et comptabilisés dans les statistiques de fidélisation.
 
 ### Limitation de liaison des anciens dossiers clients
 
