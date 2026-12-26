@@ -1,4 +1,3 @@
-
 {
   "name": "stream242",
   "main": "worker.js",
@@ -16,9 +15,6 @@
     }
   ],
   "previews": {
-    "vars": {
-      "ADMIN_USERNAME": "preview-owner"
-    },
     "d1_databases": [
       {
         "binding": "DB",
@@ -28,4 +24,3 @@
     ]
   }
 }
-
