@@ -912,8 +912,9 @@ async function loadCustomers(){
 }
 function renderPayments(payments){
   const list=document.getElementById("paymentsList");list.replaceChildren();
-  document.getElementById("paymentsCount").textContent=payments.length;
-  document.getElementById("paymentsTotal").textContent=formatMoney(payments.reduce((n,p)=>n+p.amount,0));
+  const businessPayments=payments.filter(p=>!p.isTest);
+  document.getElementById("paymentsCount").textContent=businessPayments.length;
+  document.getElementById("paymentsTotal").textContent=formatMoney(businessPayments.reduce((n,p)=>n+p.amount,0));
   if(!payments.length){addText(list,"div","Aucun paiement confirmé pour le moment.","empty");return;}
   payments.forEach(p=>{
     const card=document.createElement("article");card.className="subscription-card";
@@ -922,7 +923,7 @@ function renderPayments(payments){
     addText(identity,"p","WhatsApp : "+(p.whatsapp||"Non renseigné"));head.appendChild(identity);
     addText(head,"strong",formatMoney(p.amount),"total-value");
     const body=document.createElement("div");body.className="subscription-body";
-    addText(body,"p","Commande : "+p.orderId);addText(body,"p","Mode : "+p.method);addText(body,"p","Date : "+formatDate(p.paidAt));
+    addText(body,"p","Commande : "+p.orderId);addText(body,"p","Mode : "+p.method);addText(body,"p","Date : "+formatDate(p.paidAt));if(p.isTest)addText(body,"span","PAIEMENT DE TEST","status status-wait");
     card.append(head,body);list.appendChild(card);
   });
 }
