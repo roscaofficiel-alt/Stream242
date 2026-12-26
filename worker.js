@@ -703,11 +703,16 @@ export default {
     // Vérification de session
     if (url.pathname === "/api/admin/session" && request.method === "GET") {
       const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
-      const authenticated = payload ? await requireAdmin(request,env) : false;
-      if (!authenticated) return json({authenticated:false});
+      if (!payload) return json({authenticated:false});
       if (payload.role === "owner") return json({authenticated:true,role:"owner",username:payload.username,permissions:["orders","subscriptions","stock","customers","payments","finance","offers","settings","team"]});
-      const user = await env.DB.prepare("SELECT display_name,permissions_json FROM admin_users WHERE id=? AND active=1").bind(payload.adminId).first();
-      return json({authenticated:true,role:"staff",username:payload.username,displayName:user?.display_name||payload.username,permissions:JSON.parse(user?.permissions_json||"[]")});
+      try {
+        await ensureAdminUsersTable(env);
+        const user = await env.DB.prepare("SELECT display_name,permissions_json FROM admin_users WHERE id=? AND active=1").bind(payload.adminId).first();
+        if (!user) return json({authenticated:false});
+        const permissions=JSON.parse(user.permissions_json||"[]");
+        if (!permissions.length) return json({authenticated:false});
+        return json({authenticated:true,role:"staff",username:payload.username,displayName:user.display_name||payload.username,permissions});
+      } catch { return json({authenticated:false}); }
     }
 
     // Déconnexion
