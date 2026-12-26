@@ -340,7 +340,7 @@ async function getSessionPayload(request, secret) {
   try {
     if (!secret) return null;
     const cookie = request.headers.get("Cookie") || "";
-    const match = cookie.match(/(?:^|;\\s*)stream242_admin=([^;]+)/);
+    const match = cookie.match(/(?:^|;\s*)stream242_admin=([^;]+)/);
     if (!match) return null;
     const parts = match[1].split(".");
     if (parts.length !== 2) return null;
