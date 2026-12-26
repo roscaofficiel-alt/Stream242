@@ -93,6 +93,7 @@ body.booting>header,body.booting>.hero,body.booting>main,body.booting>footer,bod
 </header>
 
 <section class="hero">
+ <div class="account-welcome" id="storeWelcome" hidden></div>
  <div class="eyebrow">Votre univers digital</div>
  <h1>Le meilleur du <span>streaming</span>, au même endroit.</h1>
  <p>Retrouvez vos services numériques préférés et choisissez la formule qui vous convient.</p>
@@ -411,6 +412,7 @@ async function startApp(){
   location.replace("client.html?mode=register&return=shop");
   return;
  }
+ currentClient=data.client;document.getElementById("storeWelcome").textContent="Bienvenue, Monsieur "+(currentClient.lastName||currentClient.firstName||"");document.getElementById("storeWelcome").hidden=false;
  trackVisit();
  renderCatalog();
  await Promise.all([loadPublicPrices(),loadPublicSettings()]);
