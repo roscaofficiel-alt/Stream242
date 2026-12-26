@@ -22,9 +22,10 @@ main{width:min(760px,92%);margin:35px auto 70px}.eyebrow{font-size:10px;letter-s
 .profile-line{padding:12px 0;border-bottom:1px solid #2b2b2b;font-size:13px;display:flex;justify-content:space-between;gap:12px}.profile-line span{color:#999}.profile-line strong{text-align:right;overflow-wrap:anywhere}
 footer{text-align:center;color:#666;font-size:11px;padding:25px;border-top:1px solid #252525}
 @media(max-width:520px){header{padding:0 4%;height:64px}.logo{font-size:21px}main{margin:25px auto 55px}.heading{font-size:25px}.panel{padding:16px}.grid{gap:8px}.tile{padding:13px;gap:9px}.tile .ico{width:34px;height:34px}.tile strong{font-size:12px}.dates{grid-template-columns:1fr 1fr}}
-</style>
+.intro-splash{position:fixed;inset:0;z-index:1000;background:radial-gradient(ellipse at center,#2b090c 0%,#100608 48%,#050505 100%);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s ease}.intro-splash.show{opacity:1;visibility:visible}.intro-logo{font-size:clamp(36px,9vw,62px);font-weight:950;letter-spacing:-3px;color:#fff;text-align:center;text-shadow:0 0 28px #a51b24;animation:introZoom 1.05s cubic-bezier(.2,.7,.2,1) both}.intro-logo span{color:#ed1c2a}.intro-caption{display:block;text-align:center;color:#c6a7a9;font-size:10px;letter-spacing:5px;margin-top:12px;animation:introFade .8s .15s both}@keyframes introZoom{0%{opacity:0;transform:scale(.78);filter:blur(8px)}55%{opacity:1;transform:scale(1.05);filter:blur(0)}100%{opacity:1;transform:scale(1)}}@keyframes introFade{from{opacity:0;letter-spacing:9px}to{opacity:1;letter-spacing:5px}}</style>
 </head>
 <body>
+<div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo" id="introTitle">STREAM<span>242</span></div><span class="intro-caption">VOTRE EXPÉRIENCE COMMENCE ICI</span></div></div>
 <header>
  <a class="logo" href="index.html" style="color:white;text-decoration:none">STREAM<span>242</span></a>
  <div class="menu-wrap">
@@ -120,6 +121,11 @@ function setAuthMode(mode){const login=mode==="login";$("loginForm").classList.t
 function message(text,type="error",target="authMessage"){const el=$(target);el.className=type;el.textContent=text}
 function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section").classList.toggle("hidden",x!==name));$("menu").classList.remove("show");if(name==="orders")loadOrders();if(name==="profile")fillProfile()}
 async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
+function playIntro(title="STREAM242",force=false){
+ return new Promise(resolve=>{
+  try{if(!force&&sessionStorage.getItem("stream242_intro_seen")){resolve();return}sessionStorage.setItem("stream242_intro_seen","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");resolve()},1150);}catch(e){resolve()}
+ });
+}
 function trackVisit(){
  try{
   let visitorId=localStorage.getItem("stream242_visitor_id");
@@ -127,10 +133,10 @@ function trackVisit(){
   fetch("/api/analytics/visit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visitorId,path:"/client.html"})}).catch(()=>{});
  }catch(e){}
 }
-async function boot(){await loadPublic();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden")}}
+async function boot(){await loadPublic();await playIntro();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden")}}
 async function enterClient(){$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders();if(new URLSearchParams(location.search).get("return")==="checkout")location.href="index.html?checkout=1"}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=d.client;await enterClient()}catch(err){message(err.message)}});
-$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;message(d.message,"success");await enterClient()}catch(err){message(err.message)}});
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;message(d.message,"success");await playIntro("BIENVENUE "+client.firstName+" "+client.lastName,true);await enterClient()}catch(err){message(err.message)}});
 async function loadOrders(){try{const d=await api("/api/client/orders");orders=d.orders||[];renderOrders()}catch(err){$("ordersList").innerHTML='<div class="panel error">'+escapeHtml(err.message)+'</div>';$("latestOrder").innerHTML='<div class="panel" style="color:#999">Aucune commande à afficher.</div>'}}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function formatDate(v){if(!v)return "—";const d=new Date(String(v).replace(" ","T"));return Number.isNaN(d.getTime())?v:d.toLocaleDateString("fr-FR")}
