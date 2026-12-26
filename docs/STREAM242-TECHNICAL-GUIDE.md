@@ -35,6 +35,9 @@ Fonctions ajoutées dans ce lot :
 - Changement du PIN avec vérification de l'ancien PIN.
 - Modification du prénom et du nom.
 - Consultation des commandes du compte connecté et des abonnements liés.
+- Renouvellement d’un abonnement depuis l’historique, avec création d’une nouvelle commande et message WhatsApp prérempli.
+- Alerte dans l’espace client lorsqu’un abonnement arrive à expiration dans les trois jours.
+- Statistiques d’audience anonymisées, inscriptions cumulées et indicateurs commerciaux.
 - Historique conservé, y compris les abonnements expirés.
 - Commandes rattachées au compte connecté ; les coordonnées ne sont plus envoyées par le formulaire de commande.
 - Mode test activable par le propriétaire depuis la fiche client dans l'administration.
@@ -53,6 +56,9 @@ Pour éviter qu'une personne puisse revendiquer l'historique d'un autre client e
 - `PUT /api/client/profile`
 - `POST /api/client/change-pin`
 - `GET /api/client/orders`
+- `POST /api/client/renew`
+- `POST /api/analytics/visit`
+- `GET /api/admin/analytics`
 - `POST /api/admin/customers/test-mode` (propriétaire uniquement)
 
 Les API client filtrent les commandes par l'identifiant du compte issu de la session signée. Ne jamais accepter un customer_id envoyé par le navigateur pour déterminer les données accessibles.
