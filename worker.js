@@ -387,8 +387,6 @@ async function ensureClientAuthTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_events (
     customer_id TEXT PRIMARY KEY, registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
-  await env.DB.prepare(`INSERT OR IGNORE INTO client_registration_events (customer_id,registered_at)
-    SELECT customer_id,created_at FROM client_auth`).run();
 }
 async function ensureAnalyticsTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS site_visits (
