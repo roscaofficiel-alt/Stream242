@@ -169,7 +169,8 @@ let cart=loadCart();
 let prices={};
 let offers=[];
 let selectedOffer=null;
-let whatsappBusiness="242067224345";\nlet currentClient=null;
+let whatsappBusiness="242067224345";
+let currentClient=null;
 
 function loadCart(){
  try{
@@ -359,7 +360,8 @@ async function loadPublicPrices(){
    const standard=offers.find(o=>o.id===item.id+"-standard");
    return standard?{...item,offerId:standard.id}:item;
   });
-  saveCart();updateCount();renderCatalog();if(selectedService)renderPlans();\n   if(new URLSearchParams(location.search).get("checkout")==="1"&&cart.length)openCheckout();
+  saveCart();updateCount();renderCatalog();if(selectedService)renderPlans();
+   if(new URLSearchParams(location.search).get("checkout")==="1"&&cart.length)openCheckout();
  }catch(e){showToast("Impossible de charger les formules. Réessayez.","error");}
 }
 renderCatalog();
