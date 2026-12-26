@@ -649,7 +649,7 @@ function renderOrders(orders,target=ordersList){
     customerOrders.forEach(order=>{
       const card=document.createElement("article");card.className="order customer-order-item";
       const head=document.createElement("div");head.className="orderhead";
-      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));
+      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));if(order.isTest)addText(identity,"span","COMMANDE TEST","status status-wait");
       const totalBox=document.createElement("div");totalBox.style.textAlign="right";addText(totalBox,"div","MONTANT TOTAL","total-label");addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
       head.append(identity,totalBox);card.appendChild(head);
       const body=document.createElement("div");body.className="orderbody";addText(body,"div","ABONNEMENTS COMMANDÉS","items-title");
