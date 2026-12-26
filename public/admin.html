@@ -215,6 +215,11 @@ label{font-size:13px;color:#ccc}
 .team-permissions label{display:flex;align-items:center;gap:8px;font-size:13px;color:#e5e5e5;padding:7px 9px;border:1px solid #303030;border-radius:9px;background:#151515}
 .team-permissions input[type="checkbox"]{width:16px;height:16px;min-width:16px;margin:0;accent-color:#e11d2e}
 .owner-only.hidden{display:none!important}
+
+@keyframes adminSectionEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+#dashboard:not(.hidden)>section:not(.hidden){animation:adminSectionEnter .26s cubic-bezier(.2,.7,.2,1) both}
+.login:not(.hidden){animation:adminSectionEnter .26s cubic-bezier(.2,.7,.2,1) both}
+@media(prefers-reduced-motion:reduce){#dashboard:not(.hidden)>section:not(.hidden),.login:not(.hidden){animation:none!important}}
 </style>
 </head>
 <body>
