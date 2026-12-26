@@ -655,6 +655,7 @@ export default {
     }
 
     if (url.pathname === "/api/client/register" && request.method === "POST") {
+      if (!env.ADMIN_SESSION_SECRET) return json({error:"L’inscription est momentanément indisponible. Réessayez plus tard."},503);
       try {
         const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
         if(!firstName||!lastName||whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Renseignez vos nom, prénom, numéro WhatsApp et un PIN de 6 chiffres."},400);
@@ -675,6 +676,7 @@ export default {
     }
 
     if (url.pathname === "/api/client/login" && request.method === "POST") {
+      if (!env.ADMIN_SESSION_SECRET) return json({error:"La connexion est momentanément indisponible. Réessayez plus tard."},503);
       try {
         const body=await request.json(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
         if(whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Numéro WhatsApp ou PIN invalide."},400);
