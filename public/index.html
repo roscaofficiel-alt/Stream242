@@ -283,13 +283,13 @@ async function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide","warning");return;}
  try{
   const response=await fetch("/api/client/session",{credentials:"same-origin",cache:"no-store",signal:(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal})()});const data=await response.json();
-  if(!response.ok||!data.success||!data.client){location.href="client.html?return=checkout";return;}
+  if(!response.ok||!data.success||!data.client){location.href="client.html?return=checkout&skipIntro=1";return;}
   currentClient=data.client;
   document.getElementById("checkoutIdentity").innerHTML='<div class="summary-line"><span>Client</span><strong>'+escapeText(currentClient.firstName+" "+currentClient.lastName)+'</strong></div><div class="summary-line"><span>WhatsApp</span><strong>'+escapeText(currentClient.whatsapp)+'</strong></div>';
   document.getElementById("checkoutSummary").innerHTML=makeSummary();
   document.getElementById("formError").style.display="none";
   closeModal("cartOverlay");showModal("checkoutOverlay");
- }catch(e){location.href="client.html?return=checkout";}
+ }catch(e){location.href="client.html?return=checkout&skipIntro=1";}
 }
 document.getElementById("checkoutForm").addEventListener("submit",async function(event){
  event.preventDefault();
@@ -449,7 +449,7 @@ async function startApp(){
    return;
   }
  }catch(e){
-  location.replace("client.html?mode=register&return=shop");
+  location.replace("client.html?mode=register&return=shop&skipIntro=1");
   return;
  }
  currentClient=sessionData.client;const civilite=currentClient.gender==="madame"?"Madame ":currentClient.gender==="monsieur"?"Monsieur ":"";document.getElementById("menuClientName").textContent=civilite+(currentClient.lastName||currentClient.firstName||"");document.getElementById("menuClientPhone").textContent=currentClient.whatsapp||"WhatsApp non renseigné";
