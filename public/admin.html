@@ -942,11 +942,12 @@ function renderAnalytics(data){
   ];
   cards.forEach(([label,value])=>{const card=document.createElement("div");card.className="finance-stat";addText(card,"small",label);addText(card,"strong",value);host.append(card);});
   const months=document.getElementById("analyticsMonths");months.replaceChildren();
+  const audience=new Map((data.monthlyAudience||[]).map(x=>[x.month,{visits:Number(x.visits||0),visitors:Number(x.visitors||0)}]));
   const regs=new Map((data.monthlyRegistrations||[]).map(x=>[x.month,Number(x.total||0)]));
   const sales=new Map((data.monthlySales||[]).map(x=>[x.month,{count:Number(x.payments||0),revenue:Number(x.revenue||0)}]));
-  const keys=[...new Set([...regs.keys(),...sales.keys()])].sort().reverse();
+  const keys=[...new Set([...audience.keys(),...regs.keys(),...sales.keys()])].sort().reverse();
   if(!keys.length){addText(months,"div","Les données mensuelles apparaîtront au fur et à mesure de l'activité.","empty");return;}
-  keys.forEach(month=>{const row=document.createElement("div");row.className="finance-entry";const info=document.createElement("div");addText(info,"strong",month);const sale=sales.get(month)||{count:0,revenue:0};addText(info,"small",(regs.get(month)||0)+" inscription(s) · "+sale.count+" paiement(s) confirmé(s)");addText(row,"strong",formatMoney(sale.revenue),"total-value");row.prepend(info);months.append(row);});
+  keys.forEach(month=>{const row=document.createElement("div");row.className="finance-entry";const info=document.createElement("div");addText(info,"strong",month);const sale=sales.get(month)||{count:0,revenue:0},visit=audience.get(month)||{visits:0,visitors:0};addText(info,"small",visit.visitors+" visiteur(s) estimé(s) · "+visit.visits+" session(s) · "+(regs.get(month)||0)+" inscription(s) · "+sale.count+" paiement(s) confirmé(s)");addText(row,"strong",formatMoney(sale.revenue),"total-value");row.prepend(info);months.append(row);});
 }
 async function loadAnalytics(){
   const error=document.getElementById("analyticsError");error.textContent="";
