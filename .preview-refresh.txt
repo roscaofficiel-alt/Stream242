@@ -1,0 +1,1 @@
+Temporary trigger file for creating a fresh isolated Cloudflare Preview from the configured Previews Base. No production resources are changed.
