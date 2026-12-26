@@ -632,9 +632,10 @@ function makeStatus(value,type){
 function renderOrders(orders,target=ordersList){
   target.replaceChildren();
   if(target===ordersList){
-    document.getElementById("totalOrders").textContent=orders.length;
-    document.getElementById("pendingOrders").textContent=orders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
-    document.getElementById("totalAmount").textContent=formatMoney(orders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
+    const businessOrders=orders.filter(o=>!o.isTest);
+    document.getElementById("totalOrders").textContent=businessOrders.length;
+    document.getElementById("pendingOrders").textContent=businessOrders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
+    document.getElementById("totalAmount").textContent=formatMoney(businessOrders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
   }
   if(!orders.length){addText(target,"div","Aucune commande pour le moment.","empty");return;}
   const grouped=new Map();
