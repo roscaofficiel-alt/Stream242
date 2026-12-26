@@ -352,8 +352,8 @@ function showToast(message,type="success"){
 function playIntro(){
  return new Promise(resolve=>{
   try{
-   if(sessionStorage.getItem("stream242_intro_seen")){resolve();return;}
-   sessionStorage.setItem("stream242_intro_seen","1");
+   if(sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return;}
+   sessionStorage.setItem("stream242_intro_seen_v2","1");
    const splash=document.getElementById("introSplash");
    if(!splash){resolve();return;}
    splash.classList.add("show");
