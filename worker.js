@@ -11,6 +11,7 @@ async function ensureOrdersTable(env) {
       status TEXT DEFAULT 'pending',
       payment_status TEXT DEFAULT 'pending',
       activation_status TEXT DEFAULT 'pending',
+      is_test INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
@@ -26,6 +27,7 @@ async function ensureOrdersTable(env) {
       "ALTER TABLE orders ADD COLUMN activation_status TEXT DEFAULT 'pending'"
     ).run();
   } catch {}
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS order_history (
@@ -375,9 +377,10 @@ async function ensureClientAuthTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_auth (
     customer_id TEXT PRIMARY KEY, pin_hash TEXT NOT NULL, pin_salt TEXT NOT NULL,
     failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
-    session_version INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    session_version INTEGER NOT NULL DEFAULT 1, is_test INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  try { await env.DB.prepare("ALTER TABLE client_auth ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 }
 async function hashClientPin(pin,salt) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
@@ -399,9 +402,9 @@ async function getClientSession(request,env) {
     const payload=JSON.parse(new TextDecoder().decode(base64urlDecode(parts[0])));
     if(payload.sub!=="client"||!payload.customerId||Number(payload.exp)<=Math.floor(Date.now()/1000))return null;
     await ensureClientAuthTables(env);
-    const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,a.session_version FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.id=?`).bind(payload.customerId).first();
+    const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,a.session_version,a.is_test FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.id=?`).bind(payload.customerId).first();
     if(!row||Number(row.session_version)!==Number(payload.sessionVersion))return null;
-    return {id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp,sessionVersion:Number(row.session_version)};
+    return {id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp,sessionVersion:Number(row.session_version),isTest:Number(row.is_test||0)===1};
   } catch{return null;}
 }
 function clientSessionCookie(token){return `stream242_client=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`;}
@@ -735,8 +738,8 @@ export default {
 
         await env.DB.prepare(`
           INSERT INTO orders
-          (id, customer_id, first_name, last_name, whatsapp, items_json, total_xaf)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+          (id, customer_id, first_name, last_name, whatsapp, items_json, total_xaf, is_test)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           id,
           customer.id,
@@ -744,7 +747,8 @@ export default {
           lastName,
           whatsapp,
           JSON.stringify(pricedItems),
-          total
+          total,
+          client.isTest?1:0
         ).run();
 
         return json({
@@ -1410,7 +1414,7 @@ total: subscriptions.length,
           SELECT customers.id, customers.first_name, customers.last_name, customers.whatsapp,
             customers.created_at, customers.updated_at,
             COUNT(DISTINCT orders.id) AS orders_count,
-            COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
+            COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' AND COALESCE(orders.is_test,0)=0 THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
             MAX(orders.created_at) AS last_order_at
           FROM customers LEFT JOIN orders ON orders.customer_id = customers.id
           GROUP BY customers.id ORDER BY customers.updated_at DESC, customers.created_at DESC
@@ -1452,7 +1456,9 @@ total: subscriptions.length,
         await ensureFinanceTable(env);
         await ensureCustomerPaymentTables(env);
         const revenueRow = await env.DB.prepare(`
-          SELECT COALESCE(SUM(amount_xaf), 0) AS total FROM payments WHERE status = 'confirmed'
+          SELECT COALESCE(SUM(payments.amount_xaf), 0) AS total
+          FROM payments JOIN orders ON orders.id=payments.order_id
+          WHERE payments.status='confirmed' AND COALESCE(orders.is_test,0)=0
         `).first();
         const costs = await env.DB.prepare(`
           SELECT type, COALESCE(SUM(amount_xaf), 0) AS total FROM finance_entries GROUP BY type
