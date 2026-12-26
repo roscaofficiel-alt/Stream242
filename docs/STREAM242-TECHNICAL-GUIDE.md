@@ -114,3 +114,22 @@ Le numéro WhatsApp Business doit rester lu depuis le paramètre central `whatsa
 ## 9. Confidentialité du dépôt
 
 Le dépôt GitHub est actuellement public. Après validation complète de l'application, passer le dépôt en privé dans les paramètres GitHub. Ce changement de visibilité ne supprime pas le code et ne change pas à lui seul le fonctionnement du Worker Cloudflare. Vérifier toutefois que les éventuelles intégrations de déploiement conservent leurs autorisations après le changement.
+
+
+## 10. Préparation de la mise en production
+
+La prévisualisation et la production sont deux environnements séparés.
+
+Avant toute mise en ligne de la nouvelle version :
+
+1. Vérifier que le code validé est bien présent dans la branche destinée à la production.
+2. Créer et contrôler une sauvegarde de la base D1 `stream242-db`.
+3. Dans les paramètres **Production** du Worker Cloudflare, vérifier les trois variables nécessaires à l'administration : `ADMIN_USERNAME`, `ADMIN_PASSWORD` et `ADMIN_SESSION_SECRET`.
+4. Renseigner en production le même identifiant et le même mot de passe définitifs que ceux validés dans la prévisualisation. Les valeurs secrètes ne doivent jamais être copiées dans GitHub ni envoyées dans une conversation.
+5. Conserver une valeur forte et privée pour `ADMIN_SESSION_SECRET`. Ne pas la remplacer par le mot de passe administrateur.
+6. Vérifier que le binding `DB` de production pointe toujours vers `stream242-db`, et que le binding de prévisualisation pointe vers `stream242-preview-db`.
+7. Vérifier les parcours essentiels après déploiement : connexion administrateur, connexion client, création de commande et consultation côté administration.
+
+Les secrets configurés dans « Base des aperçus » ne sont pas automatiquement répercutés dans l'environnement Production. Toute modification de Production et tout déploiement final nécessitent l'accord explicite du propriétaire.
+
+Ne jamais lancer une migration ou un test destructif sur `stream242-db`. Les créations et évolutions de tables effectuées par l'application doivent rester additives ; une sauvegarde doit être vérifiée avant le lancement.
