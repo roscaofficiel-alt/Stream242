@@ -254,6 +254,7 @@ label{font-size:13px;color:#ccc}
         <button class="home-tile" data-section="subscriptions" type="button"><span class="home-icon">◷</span><span class="home-copy"><strong>Abonnements</strong><small>Suivre les activations et expirations</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▦</span><span class="home-copy"><strong>Stock</strong><small>Gérer les comptes et profils disponibles</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="customers" type="button"><span class="home-icon">♙</span><span class="home-copy"><strong>Clients</strong><small>Consulter les fiches clients</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="analytics" type="button"><span class="home-icon">▥</span><span class="home-copy"><strong>Statistiques et performances</strong><small>Audience, inscriptions et ventes</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><span class="home-copy"><strong>Paiements</strong><small>Voir les paiements confirmés</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><span class="home-copy"><strong>Offres</strong><small>Gérer les services et les tarifs</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><span class="home-copy"><strong>Paramètres</strong><small>Configurer les coordonnées</small></span><span class="home-arrow">›</span></button>
@@ -361,6 +362,14 @@ label{font-size:13px;color:#ccc}
       </div>
       <div id="customersList"></div><div id="customersError" class="finance-error"></div>
     </section>
+    <section id="analyticsSection" class="hidden">
+      <div class="topline"><div><h1>Statistiques et performances</h1><p>Audience, inscriptions, ventes et fidélisation.</p></div><button id="refreshAnalyticsBtn" class="secondary">Actualiser</button></div>
+      <p class="reminder-note">Les statistiques d'audience commencent à être collectées à partir de l'activation de cette fonctionnalité. Les visites sont mesurées avec un identifiant anonyme conservé sur l'appareil ; aucune adresse IP n'est enregistrée par ce module.</p>
+      <div id="analyticsStats" class="finance-stats"></div>
+      <div class="section-title"><h2>Évolution mensuelle</h2></div>
+      <div id="analyticsMonths"></div>
+      <div id="analyticsError" class="finance-error"></div>
+    </section>
     <section id="paymentsSection" class="hidden">
       <div class="topline"><div><h1>Paiements</h1><p>Registre des paiements confirmés et liés aux commandes</p></div><button id="refreshPaymentsBtn" class="secondary">Actualiser</button></div>
       <div class="finance-stats">
@@ -424,6 +433,7 @@ label{font-size:13px;color:#ccc}
             <label><input type="checkbox" name="permissions" value="finance"> Finances</label>
             <label><input type="checkbox" name="permissions" value="offers"> Offres</label>
             <label><input type="checkbox" name="permissions" value="settings"> Paramètres</label>
+            <label><input type="checkbox" name="permissions" value="analytics"> Statistiques et performances</label>
           </div>
           <div id="teamCreateError" class="finance-error"></div>
           <button id="teamCreateBtn" type="submit">Créer l’accès</button>
@@ -510,11 +520,11 @@ const subscriptionsList=document.getElementById("subscriptionsList");
 let allSubscriptions=[];
 let currentSubscriptionFilter="all";
 let currentAdmin={role:"owner",permissions:[]};
-const permissionLabels={orders:"Commandes",subscriptions:"Abonnements",stock:"Stock",customers:"Clients",payments:"Paiements",finance:"Finances",offers:"Offres",settings:"Paramètres"};
+const permissionLabels={orders:"Commandes",subscriptions:"Abonnements",stock:"Stock",customers:"Clients",payments:"Paiements",finance:"Finances",offers:"Offres",settings:"Paramètres",analytics:"Statistiques"};
 function applyAdminAccess(){
   const owner=currentAdmin.role==="owner";
   document.querySelectorAll(".owner-only").forEach(el=>el.classList.toggle("hidden",!owner));
-  const sectionMap={orders:"orders",pending:"orders",subscriptions:"subscriptions",stock:"stock",finance:"finance",customers:"customers",payments:"payments",prices:"offers",settings:"settings"};
+  const sectionMap={orders:"orders",pending:"orders",subscriptions:"subscriptions",stock:"stock",finance:"finance",customers:"customers",analytics:"analytics",payments:"payments",prices:"offers",settings:"settings"};
   document.querySelectorAll("#homeSection [data-section]").forEach(tile=>{
     const section=tile.dataset.section, permission=sectionMap[section];
     if(permission)tile.classList.toggle("hidden",!owner&&!currentAdmin.permissions.includes(permission));
@@ -917,6 +927,32 @@ async function loadCustomers(){
     renderCustomers(data.customers||[]);
   }catch(e){error.textContent=e.message||"Erreur de chargement.";}
 }
+function renderAnalytics(data){
+  const s=data.summary||{},host=document.getElementById("analyticsStats");host.replaceChildren();
+  const cards=[
+    ["VISITEURS UNIQUES",Number(s.visitors||0).toLocaleString("fr-FR")],
+    ["VISITES",Number(s.visits||0).toLocaleString("fr-FR")],
+    ["COMPTES CLIENTS",Number(s.registrations||0).toLocaleString("fr-FR")],
+    ["ACHETEURS",Number(s.buyers||0).toLocaleString("fr-FR")],
+    ["COMMANDES RÉELLES",Number(s.orders||0).toLocaleString("fr-FR")],
+    ["CHIFFRE D'AFFAIRES",formatMoney(s.revenue)],
+    ["CLIENTS RÉCURRENTS",Number(s.repeatBuyers||0).toLocaleString("fr-FR")],
+    ["ABONNEMENTS ACTIFS",Number(s.activeSubscriptions||0).toLocaleString("fr-FR")],
+    ["CONVERSION VISITEUR → ACHETEUR",Number(s.conversion||0).toLocaleString("fr-FR")+" %"]
+  ];
+  cards.forEach(([label,value])=>{const card=document.createElement("div");card.className="finance-stat";addText(card,"small",label);addText(card,"strong",value);host.append(card);});
+  const months=document.getElementById("analyticsMonths");months.replaceChildren();
+  const regs=new Map((data.monthlyRegistrations||[]).map(x=>[x.month,Number(x.total||0)]));
+  const sales=new Map((data.monthlySales||[]).map(x=>[x.month,{count:Number(x.payments||0),revenue:Number(x.revenue||0)}]));
+  const keys=[...new Set([...regs.keys(),...sales.keys()])].sort().reverse();
+  if(!keys.length){addText(months,"div","Les données mensuelles apparaîtront au fur et à mesure de l'activité.","empty");return;}
+  keys.forEach(month=>{const row=document.createElement("div");row.className="finance-entry";const info=document.createElement("div");addText(info,"strong",month);const sale=sales.get(month)||{count:0,revenue:0};addText(info,"small",(regs.get(month)||0)+" inscription(s) · "+sale.count+" paiement(s) confirmé(s)");addText(row,"strong",formatMoney(sale.revenue),"total-value");row.prepend(info);months.append(row);});
+}
+async function loadAnalytics(){
+  const error=document.getElementById("analyticsError");error.textContent="";
+  try{const response=await fetch("/api/admin/analytics");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement des statistiques impossible.");renderAnalytics(data);}
+  catch(e){error.textContent=e.message||"Erreur de chargement des statistiques.";}
+}
 function renderPayments(payments){
   const list=document.getElementById("paymentsList");list.replaceChildren();
   const businessPayments=payments.filter(p=>!p.isTest);
@@ -1163,7 +1199,7 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","team","restore","information"];
+  const sections=["orders","pending","subscriptions","stock","finance","customers","analytics","payments","prices","settings","team","restore","information"];
   if(name==="restore"&&currentAdmin.role!=="owner"){showSection("home");return;}
   document.getElementById("homeSection").classList.toggle("hidden",name!=="home");
   sections.forEach(section=>{
@@ -1176,6 +1212,7 @@ function showSection(name){
   if(name==="stock")loadStock();
   if(name==="finance")loadFinance();
   if(name==="customers")loadCustomers();
+  if(name==="analytics")loadAnalytics();
   if(name==="payments")loadPayments();
   if(name==="prices")loadPrices();
   if(name==="settings")loadSettings();
@@ -1195,6 +1232,7 @@ document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices)
 document.getElementById("savePricesBtn").addEventListener("click",savePrices);
 document.getElementById("createOfferBtn").addEventListener("click",createOffer);
 document.getElementById("refreshCustomersBtn").addEventListener("click",loadCustomers);
+document.getElementById("refreshAnalyticsBtn").addEventListener("click",loadAnalytics);
 document.getElementById("refreshPaymentsBtn").addEventListener("click",loadPayments);
 document.getElementById("refreshFinanceBtn").addEventListener("click",loadFinance);
 document.getElementById("supplierForm").addEventListener("submit",event=>{event.preventDefault();saveFinance(event.currentTarget,"supplier");});
