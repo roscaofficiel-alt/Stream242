@@ -874,8 +874,8 @@ async function loadSubscriptions(){
 
 function renderCustomers(customers){
   const list=document.getElementById("customersList");list.replaceChildren();
-  document.getElementById("customersCount").textContent=customers.length;
-  document.getElementById("customerOrdersCount").textContent=customers.reduce((n,c)=>n+c.ordersCount,0);
+  document.getElementById("customersCount").textContent=customers.filter(c=>!c.isTest).length;
+  document.getElementById("customerOrdersCount").textContent=customers.reduce((n,c)=>n+(c.realOrdersCount||0),0);
   document.getElementById("customersPaidTotal").textContent=formatMoney(customers.reduce((n,c)=>n+c.paidTotal,0));
   if(!customers.length){addText(list,"div","Aucun client enregistré pour le moment.","empty");return;}
   customers.forEach(c=>{
