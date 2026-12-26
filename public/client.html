@@ -51,10 +51,77 @@ body.booting>header,body.booting>main,body.booting>footer{visibility:hidden!impo
 #authView:not(.hidden),#clientView:not(.hidden){animation:clientSectionEnter .28s cubic-bezier(.2,.7,.2,1) both}
 #clientView section:not(.hidden){animation:clientSectionEnter .24s cubic-bezier(.2,.7,.2,1) both}
 @media(prefers-reduced-motion:reduce){#authView:not(.hidden),#clientView:not(.hidden),#clientView section:not(.hidden){animation:none!important}}
+
+/* Effet 3 — accueil client, reprise fidèle de la démonstration validée */
+.intro-splash.effect3-mode{transition:opacity .45s ease,visibility .45s ease;background:#080808}
+.intro-splash.effect3-mode:before,.intro-splash.effect3-mode:after{display:none}
+.intro-splash.effect3-mode>div:first-child{display:none}
+.intro-splash.effect3-mode>.effect3-stage{display:block}
+.effect3-stage{display:none;position:absolute;inset:0;width:100%;height:100%;min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 16% 18%,#541016 0%,transparent 38%),radial-gradient(ellipse at 86% 78%,#3a1015 0%,transparent 42%),linear-gradient(125deg,#171316 0%,#241014 34%,#101014 67%,#1b1013 100%);color:#f5f5f5}
+.e3-aura{position:absolute;inset:-20%;background:radial-gradient(ellipse at 25% 35%,#a91c2838 0%,transparent 34%),radial-gradient(ellipse at 78% 62%,#b51b2730 0%,transparent 32%),radial-gradient(ellipse at 50% 50%,#8e172326 0%,transparent 58%);filter:blur(32px);animation:e3Atmosphere 9s ease-in-out 0s 1 alternate both;pointer-events:none}
+@keyframes e3Atmosphere{0%,100%{transform:translate3d(-2%,1%,0) scale(1);opacity:.72}50%{transform:translate3d(3%,-2%,0) scale(1.12);opacity:1}}
+.e3-redline{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,#d71920,transparent);box-shadow:0 0 22px #d71920;transform:scaleX(0);animation:e3Redline 14s ease both}
+.e3-grain{position:absolute;inset:0;z-index:8;opacity:.09;background-image:radial-gradient(#fff .5px,transparent .5px);background-size:5px 5px;pointer-events:none}
+.e3-nameScene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;animation:e3NameScene 14s ease both}
+.e3-small{font-size:10px;letter-spacing:.36em;color:#aaa;margin-bottom:25px;opacity:0;animation:e3Small 14s both}
+.e3-name{font-size:clamp(36px,7vw,70px);font-weight:800;letter-spacing:-.035em;margin:0 18px;opacity:0;clip-path:inset(0 100% 0 0);animation:e3Name 14s cubic-bezier(.7,0,.2,1) both}
+.e3-nameLine{height:2px;width:0;margin-top:24px;background:#d71920;box-shadow:0 0 20px #d71920;animation:e3NameLine 14s ease both}
+.e3-hint{font-size:11px;letter-spacing:.23em;color:#999;margin-top:20px;opacity:0;animation:e3Hint 14s both}
+.e3-brandScene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;animation:e3BrandScene 14s ease both}
+.e3-slashes{position:absolute;inset:0;overflow:hidden}
+.e3-slash{position:absolute;left:-35%;width:170%;height:1px;background:linear-gradient(90deg,transparent,#d71920,transparent);transform:rotate(-18deg);opacity:0}
+.e3-slash.one{top:36%;animation:e3Slash1 14s both}.e3-slash.two{top:66%;animation:e3Slash2 14s both}
+.e3-brandLock{position:relative;display:flex;flex-direction:column;align-items:center;transform:translateY(25px);opacity:0;animation:e3BrandLock 14s cubic-bezier(.2,.8,.2,1) both}
+.e3-logo{font-size:clamp(58px,12vw,104px);font-weight:950;letter-spacing:-.09em;line-height:1;text-shadow:0 10px 45px #000}
+.e3-logo span,.e3-mini span{color:#d71920}
+.e3-brandbar{height:3px;width:0;background:linear-gradient(90deg,#6e0b11,#e11d2b,#6e0b11);margin-top:18px;animation:e3Brandbar 14s ease both}
+.e3-tag{font-size:10px;letter-spacing:.42em;color:#bbb;margin-top:18px;opacity:0;animation:e3Tag 14s both}
+.e3-shop{position:absolute;inset:0;background:#080808;opacity:0;animation:e3Shop 14s cubic-bezier(.2,.7,.2,1) both;overflow:hidden}
+.e3-shop:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#080808 0%,#12090b 50%,#080808 100%);opacity:.9}
+.e3-shopHead{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:clamp(22px,4vw,42px) clamp(22px,5vw,56px);border-bottom:1px solid #ffffff20;opacity:0;animation:e3ShopHead 14s both}
+.e3-mini{font-size:23px;font-weight:900;letter-spacing:-.07em}
+.e3-avatar{width:36px;height:36px;border:1px solid #d71920;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:bold}
+.e3-main{position:relative;z-index:2;padding:clamp(28px,5vh,54px) clamp(22px,5vw,56px)}
+.e3-copy{opacity:0;transform:translateX(-35px);animation:e3Copy 14s cubic-bezier(.2,.7,.2,1) both}
+.e3-eyebrow{font-size:10px;letter-spacing:.3em;color:#e34b53}
+.e3-headline{font-size:clamp(30px,5.4vw,54px);line-height:1.08;font-weight:850;letter-spacing:-.045em;margin:13px 0}
+.e3-headline span{color:#d71920}.e3-desc{font-size:14px;color:#aaa}
+.e3-shelf{position:relative;z-index:2;margin:clamp(28px,5vh,48px) clamp(22px,5vw,56px) 0;opacity:0;animation:e3Shelf 14s ease both}
+.e3-shelfTitle{font-weight:700;margin-bottom:15px;display:flex;justify-content:space-between}
+.e3-shelfTitle small{font-size:9px;letter-spacing:.2em;color:#888;font-weight:400}
+.e3-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.e3-card{height:clamp(112px,20vh,180px);border-radius:10px;border:1px solid #ffffff1c;position:relative;overflow:hidden;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;background:#151515;transform:translateY(45px) rotateX(12deg);opacity:0;animation:e3Card 14s cubic-bezier(.2,.7,.2,1) both}
+.e3-card:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 20%,#d7192029 100%)}
+.e3-card:nth-child(2):before{background:linear-gradient(145deg,transparent 20%,#ffffff18 100%)}
+.e3-card:nth-child(3):before{background:linear-gradient(145deg,transparent 20%,#d7192038 100%)}
+.e3-card b,.e3-card small{position:relative}.e3-card b{font-size:clamp(13px,2vw,18px)}.e3-card small{font-size:10px;color:#aaa;margin-top:5px}
+.e3-card:nth-child(1){animation-delay:0s}.e3-card:nth-child(2){animation-delay:.12s}.e3-card:nth-child(3){animation-delay:.24s}
+.e3-foot{position:absolute;z-index:2;bottom:22px;left:clamp(22px,5vw,56px);font-size:9px;letter-spacing:.22em;color:#777;opacity:0;animation:e3Foot 14s both}
+@keyframes e3Redline{0%,5%{transform:scaleX(0);opacity:0}13%{transform:scaleX(1);opacity:1}27%,100%{transform:scaleX(0);opacity:0}}
+@keyframes e3Small{0%,3%{opacity:0;transform:translateY(10px)}8%,24%{opacity:1;transform:none}30%,100%{opacity:0}}
+@keyframes e3Name{0%,4%{opacity:0;clip-path:inset(0 100% 0 0)}13%,25%{opacity:1;clip-path:inset(0 0 0 0)}31%,100%{opacity:0;clip-path:inset(0 0 0 100%)}}
+@keyframes e3NameLine{0%,11%{width:0}19%,25%{width:min(240px,50vw)}31%,100%{width:0}}
+@keyframes e3Hint{0%,15%{opacity:0}21%,25%{opacity:1}30%,100%{opacity:0}}
+@keyframes e3NameScene{0%,28%{visibility:visible}34%,100%{visibility:hidden}}
+@keyframes e3BrandScene{0%,27%{opacity:0}35%,58%{opacity:1}67%,100%{opacity:0}}
+@keyframes e3Slash1{0%,30%{opacity:0;transform:translateX(-20%) rotate(-18deg)}40%{opacity:1}56%,100%{opacity:0;transform:translateX(45%) rotate(-18deg)}}
+@keyframes e3Slash2{0%,34%{opacity:0;transform:translateX(20%) rotate(-18deg)}44%{opacity:.8}59%,100%{opacity:0;transform:translateX(-40%) rotate(-18deg)}}
+@keyframes e3BrandLock{0%,32%{opacity:0;transform:translateY(25px)}42%,60%{opacity:1;transform:none}67%,100%{opacity:0;transform:translateY(-15px)}}
+@keyframes e3Brandbar{0%,38%{width:0}49%,61%{width:min(230px,48vw)}68%,100%{width:0}}
+@keyframes e3Tag{0%,43%{opacity:0;letter-spacing:.7em}51%,61%{opacity:1;letter-spacing:.42em}68%,100%{opacity:0}}
+@keyframes e3Shop{0%,57%{opacity:0}70%,96%{opacity:1}100%{opacity:0}}
+@keyframes e3ShopHead{0%,66%{opacity:0;transform:translateY(-14px)}77%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Copy{0%,68%{opacity:0;transform:translateX(-35px)}80%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Shelf{0%,74%{opacity:0}85%,97%{opacity:1}100%{opacity:0}}
+@keyframes e3Card{0%,77%{opacity:0;transform:translateY(45px) rotateX(12deg)}88%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Foot{0%,82%{opacity:0}91%,97%{opacity:1}100%{opacity:0}}
+@media(max-width:560px){.e3-main{padding:30px 20px}.e3-shelf{margin-left:20px;margin-right:20px}.e3-cards{gap:8px}.e3-card{padding:9px}.e3-desc{font-size:12px}.e3-shopHead{padding:22px 20px}}
+@media(prefers-reduced-motion:reduce){.intro-splash.effect3-mode .effect3-stage *{animation:none!important}.intro-splash.effect3-mode .e3-nameScene{visibility:hidden}.intro-splash.effect3-mode .e3-brandScene{display:none}.intro-splash.effect3-mode .e3-shop,.intro-splash.effect3-mode .e3-shopHead,.intro-splash.effect3-mode .e3-copy,.intro-splash.effect3-mode .e3-shelf,.intro-splash.effect3-mode .e3-card{opacity:1;transform:none}}
+
 </style>
 </head>
 <body class="booting">
-<div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo" id="introTitle">STREAM<span>242</span></div><span class="intro-caption" id="introCaption" hidden>VOTRE EXPÉRIENCE COMMENCE ICI</span></div></div>
+<div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo" id="introTitle">STREAM<span>242</span></div><span class="intro-caption" id="introCaption" hidden>VOTRE EXPÉRIENCE COMMENCE ICI</span></div><div id="effect3Stage" class="effect3-stage"><div class="e3-aura"></div><div class="e3-redline"></div><section class="e3-nameScene"><div class="e3-small">UN ACCÈS QUI VOUS EST RÉSERVÉ</div><div class="e3-name" id="effect3Name">Client</div><div class="e3-nameLine"></div><div class="e3-hint">VOTRE ESPACE PREND VIE</div></section><section class="e3-brandScene"><div class="e3-slashes"><i class="e3-slash one"></i><i class="e3-slash two"></i></div><div class="e3-brandLock"><div class="e3-logo">STREAM<span>242</span></div><div class="e3-brandbar"></div><div class="e3-tag">VOTRE EXPÉRIENCE COMMENCE ICI</div></div></section><section class="e3-shop"><header class="e3-shopHead"><div class="e3-mini">STREAM<span>242</span></div><div class="e3-avatar" id="effect3Avatar">S</div></header><div class="e3-main"><div class="e3-copy"><div class="e3-eyebrow">BIENVENUE DANS VOTRE ESPACE</div><div class="e3-headline">Votre univers digital.<br><span>Le meilleur du streaming.</span></div><div class="e3-desc">Vos divertissements préférés, au même endroit.</div></div></div><div class="e3-shelf"><div class="e3-shelfTitle">À découvrir <small>VOTRE SÉLECTION</small></div><div class="e3-cards"><div class="e3-card"><b>Netflix</b><small>Films & séries</small></div><div class="e3-card"><b>Prime Video</b><small>Vos programmes</small></div><div class="e3-card"><b>Canal+</b><small>Divertissement</small></div></div></div><div class="e3-foot">STREAM242 · LE STREAMING, AUTREMENT</div></section><div class="e3-grain"></div></div></div>
 <header>
  <a class="logo" href="index.html" style="color:white;text-decoration:none">STREAM<span>242</span></a>
  <div class="menu-wrap" id="clientMenuWrap" style="display:none">
@@ -176,7 +243,7 @@ function trackVisit(){
 }
 async function boot(){await loadPublic();const pageParams=new URLSearchParams(location.search);if(pageParams.get("skipIntro")==="1"){try{sessionStorage.setItem("stream242_intro_seen_v2","1")}catch(e){}$("introSplash").classList.remove("show","cinematic","welcome-mode")}else{await playIntro()}try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden");setAuthMode(pageParams.get("mode")==="register"?"register":"login");document.body.classList.remove("booting")}}
 async function enterClient(){const destination=new URLSearchParams(location.search).get("return");if(destination==="checkout"){document.body.classList.remove("booting");location.replace("index.html?checkout=1");return}if(destination==="shop"){document.body.classList.remove("booting");location.replace("/");return}$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("clientMenuWrap").style.display="block";const title=client.gender==="madame"?"Madame ":client.gender==="monsieur"?"Monsieur ":"";$("clientGreeting").innerHTML="Bienvenue "+title+"<span id=\"welcomeName\">"+escapeHtml(client.lastName||client.firstName)+"</span>";document.body.classList.remove("booting");await loadOrders()}
-function showClientWelcome(){return new Promise(resolve=>{const splash=$("introSplash"),caption=$("introCaption");$("authView").classList.add("hidden");$("clientView").classList.add("hidden");$("introTitle").innerHTML='STREAM<span>242</span>';if(caption){const title=client.gender==="madame"?"Madame ":client.gender==="monsieur"?"Monsieur ":"";caption.hidden=false;caption.innerHTML='<strong>'+escapeHtml(title+(client.firstName||client.lastName))+'</strong><span class="welcome-brand-label">BIENVENUE CHEZ</span><span>VOTRE EXPÉRIENCE COMMENCE ICI</span>'}splash.classList.remove("is-closing","cinematic");splash.classList.add("text-welcome","welcome-mode","show");setTimeout(()=>{splash.classList.add("is-closing");splash.classList.remove("show","welcome-mode");setTimeout(()=>{if(caption){caption.hidden=true;caption.textContent="VOTRE EXPÉRIENCE COMMENCE ICI"}splash.classList.remove("text-welcome","is-closing");document.body.classList.remove("booting");resolve()},320)},3600)})}
+function showClientWelcome(){return new Promise(resolve=>{const splash=$("introSplash"),name=$("effect3Name"),avatar=$("effect3Avatar");$("authView").classList.add("hidden");$("clientView").classList.add("hidden");const honorific=client.gender==="madame"?"Madame ":client.gender==="monsieur"?"Monsieur ":"";const displayName=honorific+(client.firstName||client.lastName||"Client");if(name)name.textContent=displayName;if(avatar)avatar.textContent=String(client.firstName||client.lastName||"S").trim().charAt(0).toUpperCase();splash.classList.remove("is-closing","cinematic","text-welcome","welcome-mode");splash.classList.add("effect3-mode","show");const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(()=>{splash.classList.remove("show","effect3-mode");setTimeout(()=>resolve(),460)},reduced?1400:14000)})}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=d.client;await showClientWelcome();location.replace("/?skipIntro=1")}catch(err){message(err.message)}});
 $("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}const submit=$("registerForm").querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Création du compte...";message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,gender:$("regGender").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;await showClientWelcome();location.replace("/?skipIntro=1")}catch(err){message(err.message);submit.disabled=false;submit.textContent="Créer mon compte"}});
 async function loadOrders(){try{const d=await api("/api/client/orders");orders=d.orders||[];renderOrders()}catch(err){$("ordersList").innerHTML='<div class="panel error">'+escapeHtml(err.message)+'</div>';$("latestOrder").innerHTML='<div class="panel" style="color:#999">Aucune commande à afficher.</div>'}}
