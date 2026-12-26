@@ -11,6 +11,8 @@ async function ensureOrdersTable(env) {
       status TEXT DEFAULT 'pending',
       payment_status TEXT DEFAULT 'pending',
       activation_status TEXT DEFAULT 'pending',
+      is_test INTEGER NOT NULL DEFAULT 0,
+      is_renewal INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
@@ -26,6 +28,8 @@ async function ensureOrdersTable(env) {
       "ALTER TABLE orders ADD COLUMN activation_status TEXT DEFAULT 'pending'"
     ).run();
   } catch {}
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN is_renewal INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS order_history (
@@ -328,7 +332,7 @@ async function ensureAdminUsersTable(env) {
   )`).run();
 }
 
-const ADMIN_PERMISSION_KEYS = ["orders","subscriptions","stock","customers","payments","finance","offers","settings"];
+const ADMIN_PERMISSION_KEYS = ["orders","subscriptions","stock","customers","payments","finance","offers","settings","analytics"];
 
 async function hashAdminPassword(password, salt) {
   const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
@@ -365,10 +369,65 @@ async function requireAdmin(request, env) {
     if (!user || Number(user.active) !== 1) return false;
     let permissions=[]; try { permissions=JSON.parse(user.permissions_json||"[]"); } catch {}
     const path = new URL(request.url).pathname;
-    const permission = path.includes("/orders") ? "orders" : path.includes("/subscriptions") ? "subscriptions" : path.includes("/stock") ? "stock" : path.includes("/customers") ? "customers" : path.includes("/payments") ? "payments" : path.includes("/finance") ? "finance" : (path.includes("/offers") || path.includes("/prices") || path.includes("/service-visibility")) ? "offers" : path.includes("/settings") ? "settings" : "";
+    const permission = path.includes("/orders") ? "orders" : path.includes("/subscriptions") ? "subscriptions" : path.includes("/stock") ? "stock" : path.includes("/customers") ? "customers" : path.includes("/payments") ? "payments" : path.includes("/finance") ? "finance" : (path.includes("/offers") || path.includes("/prices") || path.includes("/service-visibility")) ? "offers" : path.includes("/settings") ? "settings" : path.includes("/analytics") ? "analytics" : "";
     return Boolean(permission && permissions.includes(permission));
   } catch { return false; }
 }
+
+
+async function ensureClientAuthTables(env) {
+  try { await env.DB.prepare("ALTER TABLE customers ADD COLUMN gender TEXT").run(); } catch {}
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_auth (
+    customer_id TEXT PRIMARY KEY, pin_hash TEXT NOT NULL, pin_salt TEXT NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
+    session_version INTEGER NOT NULL DEFAULT 1, is_test INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  try { await env.DB.prepare("ALTER TABLE client_auth ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_approvals (
+    customer_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_registration_events (
+    customer_id TEXT PRIMARY KEY, registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_test INTEGER NOT NULL DEFAULT 0
+  )`).run();
+  try { await env.DB.prepare("ALTER TABLE client_registration_events ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+}
+async function ensureAnalyticsTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS site_visits (
+    id TEXT PRIMARY KEY, visitor_id TEXT NOT NULL, page_path TEXT NOT NULL,
+    visited_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_date ON site_visits(visited_at)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_site_visits_visitor ON site_visits(visitor_id,visited_at)").run();
+}
+async function hashClientPin(pin,salt) {
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},key,256);
+  return base64urlEncode(new Uint8Array(bits));
+}
+async function createClientSession(secret,customerId,sessionVersion) {
+  const encoded=base64urlEncode(new TextEncoder().encode(JSON.stringify({sub:"client",customerId,sessionVersion,exp:Math.floor(Date.now()/1000)+2592000,nonce:crypto.randomUUID()})));
+  const key=await getSigningKey(secret),signature=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(encoded));
+  return encoded+"."+base64urlEncode(new Uint8Array(signature));
+}
+async function getClientSession(request,env) {
+  try {
+    const secret=env.ADMIN_SESSION_SECRET||"",cookie=request.headers.get("Cookie")||"",match=cookie.match(/(?:^|;\s*)stream242_client=([^;]+)/);
+    if(!secret||!match)return null;
+    const parts=match[1].split(".");if(parts.length!==2)return null;
+    const key=await getSigningKey(secret),valid=await crypto.subtle.verify("HMAC",key,base64urlDecode(parts[1]),new TextEncoder().encode(parts[0]));
+    if(!valid)return null;
+    const payload=JSON.parse(new TextDecoder().decode(base64urlDecode(parts[0])));
+    if(payload.sub!=="client"||!payload.customerId||Number(payload.exp)<=Math.floor(Date.now()/1000))return null;
+    await ensureClientAuthTables(env);
+    const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,c.gender,a.session_version,a.is_test FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.id=?`).bind(payload.customerId).first();
+    if(!row||Number(row.session_version)!==Number(payload.sessionVersion))return null;
+    return {id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp,gender:row.gender||"",sessionVersion:Number(row.session_version),isTest:Number(row.is_test||0)===1};
+  } catch{return null;}
+}
+function clientSessionCookie(token){return `stream242_client=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`;}
+function clientPublicData(client){return {id:client.id,firstName:client.firstName,lastName:client.lastName,whatsapp:client.whatsapp,gender:client.gender||""};}
 
 // Conversion des durées en nombre de mois
 function getDurationMonths(duration) {
@@ -549,25 +608,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Diagnostic
-    if (
-      url.pathname === "/api/admin/diagnostic" &&
-      request.method === "GET"
-    ) {
-      return json({
-        diagnostic: true,
-        ADMIN_USERNAME: Boolean(env.ADMIN_USERNAME),
-        ADMIN_PASSWORD: Boolean(env.ADMIN_PASSWORD),
-        ADMIN_SESSION_SECRET: Boolean(env.ADMIN_SESSION_SECRET)
-      });
-    }
-
     if (url.pathname === "/api/public-settings" && request.method === "GET") {
       try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
       catch { return json({ error:"Paramètres indisponibles." },500); }
     }
-    // Catalogue public : seuls les services activés et les tarifs réellement disponibles sont exposés
+    // Catalogue réservé aux clients connectés : aucune formule ni aucun tarif avant authentification
     if (url.pathname === "/api/offers" && request.method === "GET") {
+      if (!(await getClientSession(request,env))) return json({error:"Inscrivez-vous ou connectez-vous pour consulter le catalogue."},401);
       try {
         await ensureOffersTable(env);
         await ensureServiceVisibilityTable(env);
@@ -577,10 +624,138 @@ export default {
         return json({success:true,offers:Array.from(map.values())});
       } catch { return json({error:"Impossible de charger les formules."},500); }
     }
-    // Tarifs historiques conservés pour compatibilité
+    // Tarifs historiques également protégés pour éviter tout accès public au catalogue
     if (url.pathname === "/api/prices" && request.method === "GET") {
+      if (!(await getClientSession(request,env))) return json({error:"Inscrivez-vous ou connectez-vous pour consulter le catalogue."},401);
       try { await ensurePricesTable(env); const result=await env.DB.prepare("SELECT service_id,duration,price_xaf FROM subscription_prices ORDER BY service_id,duration").all(); return json({success:true,prices:(result.results||[]).map(row=>({serviceId:row.service_id,duration:row.duration,price:Number(row.price_xaf||0)}))}); }
       catch { return json({error:"Impossible de récupérer les tarifs."},500); }
+    }
+
+
+    if (url.pathname === "/api/analytics/visit" && request.method === "POST") {
+      try{
+        const body=await request.json(),visitorId=String(body.visitorId||""),pagePath=String(body.path||"/").split("?")[0];
+        if(!/^[a-zA-Z0-9_-]{12,80}$/.test(visitorId))return json({error:"Identifiant de visite invalide."},400);
+        await ensureAnalyticsTables(env);
+        const recent=await env.DB.prepare("SELECT id FROM site_visits WHERE visitor_id=? AND visited_at>=datetime('now','-30 minutes') LIMIT 1").bind(visitorId).first();
+        if(recent)return json({success:true,recorded:false});
+        await env.DB.prepare("INSERT INTO site_visits (id,visitor_id,page_path) VALUES (?,?,?)").bind(crypto.randomUUID(),visitorId,pagePath==="/client.html"?"/client.html":"/").run();
+        return json({success:true,recorded:true});
+      }catch{return json({error:"Statistiques momentanément indisponibles."},500);}
+    }
+
+    if (url.pathname === "/api/client/register" && request.method === "POST") {
+      if (!env.ADMIN_SESSION_SECRET) return json({error:"L’inscription est momentanément indisponible. Réessayez plus tard."},503);
+      try {
+        const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||""),gender=String(body.gender||"");
+        if(!firstName||!lastName||!["madame","monsieur"].includes(gender)||whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Renseignez votre civilité, vos nom et prénom, votre numéro WhatsApp et un PIN de 6 chiffres."},400);
+        await ensureOrdersTable(env);await ensureClientAuthTables(env);
+        const existing=await env.DB.prepare("SELECT id,first_name,last_name,gender FROM customers WHERE whatsapp=?").bind(whatsapp).first();
+        const customerId=existing?.id||crypto.randomUUID(),salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),pinHash=await hashClientPin(pin,salt);
+        if(existing){
+          const approval=await env.DB.prepare("SELECT customer_id FROM client_registration_approvals WHERE customer_id=? AND expires_at>?").bind(customerId,Date.now()).first();
+          if(!approval)return json({error:"Ce numéro est déjà associé à un dossier client. Contactez STREAM242 pour vérifier votre identité et autoriser l'accès à votre historique."},409);
+          await env.DB.batch([env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt),env.DB.prepare("UPDATE customers SET gender=COALESCE(NULLIF(gender,''),?) WHERE id=?").bind(gender,customerId),env.DB.prepare("DELETE FROM client_registration_approvals WHERE customer_id=?").bind(customerId)]);
+        }else{
+          await env.DB.batch([env.DB.prepare("INSERT INTO customers (id,first_name,last_name,whatsapp,gender) VALUES (?,?,?,?,?)").bind(customerId,firstName,lastName,whatsapp,gender),env.DB.prepare("INSERT INTO client_auth (customer_id,pin_hash,pin_salt) VALUES (?,?,?)").bind(customerId,pinHash,salt)]);
+        }
+        await env.DB.prepare("INSERT OR IGNORE INTO client_registration_events (customer_id,registered_at) SELECT customer_id,created_at FROM client_auth WHERE customer_id=?").bind(customerId).run();
+        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName:existing?.first_name||firstName,lastName:existing?.last_name||lastName,whatsapp,gender:existing?.gender||gender};
+        return json({success:true,client:clientPublicData(client),message:"Compte créé. Conservez votre PIN à 6 chiffres et ne le partagez avec personne."},201,{"Set-Cookie":clientSessionCookie(token)});
+      } catch(error){ console.error("CLIENT_REGISTER_ERROR", error?.stack || error?.message || String(error)); return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
+    }
+
+    if (url.pathname === "/api/client/login" && request.method === "POST") {
+      if (!env.ADMIN_SESSION_SECRET) return json({error:"La connexion est momentanément indisponible. Réessayez plus tard."},503);
+      try {
+        const body=await request.json(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
+        if(whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Numéro WhatsApp ou PIN invalide."},400);
+        await ensureClientAuthTables(env);
+        const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,c.gender,a.pin_hash,a.pin_salt,a.failed_attempts,a.locked_until,a.session_version FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.whatsapp=?`).bind(whatsapp).first();
+        if(!row)return json({error:"Numéro WhatsApp ou PIN incorrect."},401);
+        if(Number(row.locked_until||0)>Date.now())return json({error:"Trop de tentatives. Réessayez dans quelques minutes."},429);
+        const valid=await sameSecret(await hashClientPin(pin,row.pin_salt),row.pin_hash);
+        if(!valid){
+          const attempts=Number(row.failed_attempts||0)+1,lockedUntil=attempts>=5?Date.now()+15*60*1000:0;
+          await env.DB.prepare("UPDATE client_auth SET failed_attempts=?,locked_until=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(lockedUntil?0:attempts,lockedUntil,row.id).run();
+          return json({error:lockedUntil?"Trop de tentatives. Votre accès est temporairement bloqué.":"Numéro WhatsApp ou PIN incorrect."},lockedUntil?429:401);
+        }
+        await env.DB.prepare("UPDATE client_auth SET failed_attempts=0,locked_until=0,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(row.id).run();
+        const client={id:row.id,firstName:row.first_name,lastName:row.last_name,whatsapp:row.whatsapp,gender:row.gender||""},token=await createClientSession(env.ADMIN_SESSION_SECRET||"",row.id,Number(row.session_version||1));
+        return json({success:true,client:clientPublicData(client)},200,{"Set-Cookie":clientSessionCookie(token)});
+      } catch{return json({error:"Impossible de se connecter pour le moment."},500);}
+    }
+
+    if (url.pathname === "/api/client/session" && request.method === "GET") {
+      const client=await getClientSession(request,env);
+      return client?json({success:true,client:clientPublicData(client)}):json({success:false},401);
+    }
+    if (url.pathname === "/api/client/logout" && request.method === "POST") {
+      return json({success:true},200,{"Set-Cookie":"stream242_client=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"});
+    }
+    if (url.pathname === "/api/client/profile" && request.method === "PUT") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour continuer."},401);
+      return json({error:"Le prénom et le nom sont enregistrés dans votre dossier client et ne peuvent pas être modifiés depuis cet espace. Contactez l’assistance STREAM242 en cas d’erreur."},403);
+    }
+    if (url.pathname === "/api/client/change-pin" && request.method === "POST") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour continuer."},401);
+      try{
+        const body=await request.json(),oldPin=String(body.oldPin||""),newPin=String(body.newPin||"");
+        if(!/^\d{6}$/.test(oldPin)||!/^\d{6}$/.test(newPin))return json({error:"Les PIN doivent contenir exactement 6 chiffres."},400);
+        const row=await env.DB.prepare("SELECT pin_hash,pin_salt,session_version,failed_attempts,locked_until FROM client_auth WHERE customer_id=?").bind(client.id).first();
+        if(!row)return json({error:"Compte client introuvable."},404);
+        if(Number(row.locked_until||0)>Date.now())return json({error:"Trop de tentatives. Réessayez dans quelques minutes."},429);
+        if(!await sameSecret(await hashClientPin(oldPin,row.pin_salt),row.pin_hash)){
+          const attempts=Number(row.failed_attempts||0)+1,lockedUntil=attempts>=5?Date.now()+15*60*1000:0;
+          await env.DB.prepare("UPDATE client_auth SET failed_attempts=?,locked_until=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(lockedUntil?0:attempts,lockedUntil,client.id).run();
+          return json({error:lockedUntil?"Trop de tentatives. Votre accès est temporairement bloqué.":"L'ancien PIN est incorrect."},lockedUntil?429:401);
+        }
+        const salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),hash=await hashClientPin(newPin,salt),version=Number(row.session_version||1)+1;
+        await env.DB.prepare("UPDATE client_auth SET pin_hash=?,pin_salt=?,session_version=?,failed_attempts=0,locked_until=0,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(hash,salt,version,client.id).run();
+        const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",client.id,version);
+        return json({success:true,message:"Votre PIN a été modifié."},200,{"Set-Cookie":clientSessionCookie(token)});
+      }catch{return json({error:"Impossible de modifier le PIN."},500);}
+    }
+    if (url.pathname === "/api/client/renew" && request.method === "POST") {
+      const client=await getClientSession(request,env);
+      if(!client)return json({error:"Connectez-vous pour renouveler un abonnement."},401);
+      try{
+        const body=await request.json(),subscriptionId=String(body.subscriptionId||"");
+        if(!subscriptionId)return json({error:"Abonnement invalide."},400);
+        await ensureOrdersTable(env);await ensureOffersTable(env);await ensureServiceVisibilityTable(env);
+        const subscription=await env.DB.prepare(`SELECT s.id,s.order_id,s.service_id,s.service_name,s.duration,o.items_json
+          FROM subscriptions s JOIN orders o ON o.id=s.order_id
+          WHERE s.id=? AND o.customer_id=?`).bind(subscriptionId,client.id).first();
+        if(!subscription)return json({error:"Cet abonnement ne vous appartient pas ou n'existe plus."},404);
+        let oldItems=[];try{oldItems=JSON.parse(subscription.items_json||"[]");}catch{}
+        const original=oldItems.find(item=>String(item.id||"")===String(subscription.service_id)&&String(item.duration||"")===String(subscription.duration));
+        const offerId=String(original?.offerId||"");
+        if(!offerId)return json({error:"Cette ancienne offre ne peut pas être renouvelée automatiquement. Contactez notre assistance."},409);
+        const offer=await env.DB.prepare(`SELECT o.id,o.service_id,o.name,o.description,p.price_xaf
+          FROM offers o JOIN offer_prices p ON p.offer_id=o.id
+          JOIN service_visibility v ON v.service_id=o.service_id AND v.is_enabled=1
+          WHERE o.id=? AND o.active=1 AND p.duration=? AND p.price_xaf>0`).bind(offerId,subscription.duration).first();
+        if(!offer)return json({error:"Cette formule n'est plus disponible au même tarif. Contactez notre assistance."},409);
+        const id=crypto.randomUUID(),price=Number(offer.price_xaf||0);
+        const item={id:offer.service_id,offerId:offer.id,name:offer.name,description:offer.description||"",duration:subscription.duration,price};
+        await env.DB.prepare(`INSERT INTO orders (id,customer_id,first_name,last_name,whatsapp,items_json,total_xaf,is_test,is_renewal)
+          VALUES (?,?,?,?,?,?,?,?,1)`).bind(id,client.id,client.firstName,client.lastName,client.whatsapp,JSON.stringify([item]),price,client.isTest?1:0).run();
+        return json({success:true,orderId:id,total:price,items:[item],message:"Votre demande de renouvellement a été enregistrée."},201);
+      }catch{return json({error:"Impossible d'enregistrer le renouvellement."},500);}
+    }
+
+    if (url.pathname === "/api/client/orders" && request.method === "GET") {
+      const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour consulter vos commandes."},401);
+      try{
+        await ensureOrdersTable(env);
+        const result=await env.DB.prepare("SELECT id,items_json,total_xaf,payment_status,activation_status,created_at FROM orders WHERE customer_id=? ORDER BY created_at DESC").bind(client.id).all(),orders=[];
+        for(const row of result.results||[]){
+          let items=[];try{items=JSON.parse(row.items_json||"[]");}catch{}
+          const subs=await env.DB.prepare("SELECT id,service_name,duration,activation_date,expiration_date,status FROM subscriptions WHERE order_id=? ORDER BY created_at ASC").bind(row.id).all();
+          orders.push({id:row.id,total:Number(row.total_xaf||0),status:row.payment_status==="confirmed"?"confirmed":"pending",activationStatus:row.activation_status,createdAt:row.created_at,items:items.map(item=>({name:item.name,duration:item.duration,price:Number(item.price||0)})),subscriptions:(subs.results||[]).map(s=>({id:s.id,serviceName:s.service_name,duration:s.duration,activationDate:s.activation_date,expirationDate:s.expiration_date,status:(()=>{const end=new Date(s.expiration_date+"T23:59:59").getTime();return end<Date.now()?"expired":end<=Date.now()+3*86400000?"expiring":"active";})()}))});
+        }
+        return json({success:true,orders});
+      }catch{return json({error:"Impossible de récupérer vos commandes."},500);}
     }
 
     // Création d'une commande client
@@ -588,18 +763,12 @@ export default {
       try {
         const body = await request.json();
 
-        const firstName = String(body.firstName || "").trim();
-        const lastName = String(body.lastName || "").trim();
-        const whatsapp = String(body.whatsapp || "").trim();
-        const items = body.items;
+        const client=await getClientSession(request,env);
+        if(!client)return json({error:"Connectez-vous avant de passer une commande."},401);
+        const firstName=client.firstName,lastName=client.lastName,whatsapp=client.whatsapp;
+        const items=body.items;
 
-        if (
-          !firstName ||
-          !lastName ||
-          !whatsapp ||
-          !Array.isArray(items) ||
-          items.length === 0
-        ) {
+        if (!Array.isArray(items) || items.length === 0) {
           return json(
             { error: "Informations de commande incomplètes." },
             400
@@ -608,17 +777,7 @@ export default {
 
         await ensureOrdersTable(env);
 
-        const customerId = crypto.randomUUID();
-        const customer = await env.DB.prepare(`
-          INSERT INTO customers (id, first_name, last_name, whatsapp)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT(whatsapp) DO UPDATE SET
-            first_name = excluded.first_name,
-            last_name = excluded.last_name,
-            updated_at = CURRENT_TIMESTAMP
-          RETURNING id
-        `).bind(customerId, firstName, lastName, whatsapp).first();
-        if (!customer?.id) return json({ error: "Impossible de créer la fiche client." }, 500);
+        const customer={id:client.id};
 
         const id = crypto.randomUUID();
 
@@ -636,8 +795,8 @@ export default {
 
         await env.DB.prepare(`
           INSERT INTO orders
-          (id, customer_id, first_name, last_name, whatsapp, items_json, total_xaf)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+          (id, customer_id, first_name, last_name, whatsapp, items_json, total_xaf, is_test)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           id,
           customer.id,
@@ -645,7 +804,8 @@ export default {
           lastName,
           whatsapp,
           JSON.stringify(pricedItems),
-          total
+          total,
+          client.isTest?1:0
         ).run();
 
         return json({
@@ -853,7 +1013,9 @@ export default {
             items_json,
             total_xaf,
             payment_status,
-            activation_status
+            activation_status,
+            is_test,
+            is_renewal
           FROM orders
           WHERE id = ?
         `).bind(orderId).first();
@@ -863,6 +1025,7 @@ export default {
         }
 
         if(action==="select_profile"){
+          if(Number(order.is_test||0)===1)return json({error:"Une commande de test ne réserve jamais de profil réel."},409);
           let items=[];try{items=JSON.parse(order.items_json||"[]");}catch{}
           const itemIndex=Number(body.itemIndex),profileId=String(body.stockProfileId||"").trim();
           if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=items.length)return json({error:"Abonnement introuvable dans cette commande."},400);
@@ -924,24 +1087,26 @@ export default {
           const activationDate=currentSqlDate(); let subscription;
           try { subscription=makeSubscription(order,item,activationDate,crypto.randomUUID()); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
-          const stockProfileId=String(body.stockProfileId||item.stockProfileId||"").trim();
+          const testOrder=Number(order.is_test||0)===1;
+          const stockProfileId=testOrder?"":String(body.stockProfileId||item.stockProfileId||"").trim();
           let reservedProfile=null;
-          await ensureStockTables(env);
-          const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
-          if(Number(serviceStock?.total||0)>0&&!stockProfileId)return json({error:"Choisis un profil disponible dans le stock avant d'activer cet abonnement."},409);
-          if(stockProfileId){
+          if(!testOrder){
             await ensureStockTables(env);
-            const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
-            if(!profile||profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
-            const rentalStart=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
-            const rentalEnd=subscription.expirationDate.slice(0,10);
-            const reserved=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind((order.first_name+" "+order.last_name).trim(),order.whatsapp,rentalStart,rentalEnd,stockProfileId).run();
-            if(!reserved.meta?.changes)return json({error:"Ce profil vient d'être attribué ou n'est plus disponible. Actualise le stock."},409);
-            reservedProfile={id:stockProfileId,label:profile.profile_label};
-            item.stockProfileId=stockProfileId;
-            item.stockProfileLabel=profile.profile_label;
-            subscription.stockProfileId=stockProfileId;
-            subscription.stockProfileLabel=profile.profile_label;
+            const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
+            if(Number(serviceStock?.total||0)>0&&!stockProfileId)return json({error:"Choisis un profil disponible dans le stock avant d'activer cet abonnement."},409);
+            if(stockProfileId){
+              const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
+              if(!profile||profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
+              const rentalStart=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+              const rentalEnd=subscription.expirationDate.slice(0,10);
+              const reserved=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind((order.first_name+" "+order.last_name).trim(),order.whatsapp,rentalStart,rentalEnd,stockProfileId).run();
+              if(!reserved.meta?.changes)return json({error:"Ce profil vient d'être attribué ou n'est plus disponible. Actualise le stock."},409);
+              reservedProfile={id:stockProfileId,label:profile.profile_label};
+              item.stockProfileId=stockProfileId;
+              item.stockProfileLabel=profile.profile_label;
+              subscription.stockProfileId=stockProfileId;
+              subscription.stockProfileLabel=profile.profile_label;
+            }
           }
           item.activationStatus="activated"; item.activatedAt=activationDate;
           const allActivated=items.every(entry=>entry.activationStatus==="activated");
@@ -962,8 +1127,11 @@ export default {
           if (order.activation_status === "activated") return json({error:"Cette commande est déjà activée."},409);
           let items=[]; try { items=JSON.parse(order.items_json||"[]"); } catch {}
           if (!Array.isArray(items)||!items.length) return json({error:"Cette commande ne contient aucun abonnement."},400);
-          await ensureStockTables(env);
-          for(const item of items){if(item.activationStatus==="activated")continue;const managed=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();if(Number(managed?.total||0)>0)return json({error:"Active les abonnements individuellement pour choisir un profil de stock."},409);}
+          const testOrder=Number(order.is_test||0)===1;
+          if(!testOrder){
+            await ensureStockTables(env);
+            for(const item of items){if(item.activationStatus==="activated")continue;const managed=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();if(Number(managed?.total||0)>0)return json({error:"Active les abonnements individuellement pour choisir un profil de stock."},409);}
+          }
           const activationDate=currentSqlDate(),subscriptions=[];
           try { items.forEach(item=>{if(item.activationStatus==="activated")return;subscriptions.push(makeSubscription(order,item,activationDate,crypto.randomUUID()));item.activationStatus="activated";item.activatedAt=activationDate;}); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
@@ -1044,23 +1212,11 @@ export default {
 
         const result = await env.DB.prepare(`
           SELECT
-            id,
-            order_id,
-            service_id,
-            service_name,
-            duration,
-            first_name,
-            last_name,
-            whatsapp,
-            activation_date,
-            expiration_date,
-            price_xaf,
-            reminder_sent_at,
-            stock_profile_id,
-            stock_profile_label,
-            created_at
-          FROM subscriptions
-          ORDER BY expiration_date ASC
+            s.id,s.order_id,s.service_id,s.service_name,s.duration,s.first_name,s.last_name,s.whatsapp,
+            s.activation_date,s.expiration_date,s.price_xaf,s.reminder_sent_at,s.stock_profile_id,s.stock_profile_label,s.created_at,
+            COALESCE(o.is_test,0) AS is_test
+          FROM subscriptions s LEFT JOIN orders o ON o.id=s.order_id
+          ORDER BY s.expiration_date ASC
         `).all();
 
         const now = Date.now();
@@ -1097,19 +1253,20 @@ export default {
             stockProfileId: row.stock_profile_id,
             stockProfileLabel: row.stock_profile_label,
             reminderSentAt: row.reminder_sent_at,
+            isTest:Number(row.is_test||0)===1,
             createdAt: row.created_at
           };
         });
 
+        const businessSubscriptions=subscriptions.filter(s=>!s.isTest);
         return json({
           success: true,
           subscriptions,
           stats: {
-            
-total: subscriptions.length,
-            active: subscriptions.filter(s => s.status === "active").length,
-            expiring: subscriptions.filter(s => s.status === "expiring").length,
-            expired: subscriptions.filter(s => s.status === "expired").length
+            total: businessSubscriptions.length,
+            active: businessSubscriptions.filter(s => s.status === "active").length,
+            expiring: businessSubscriptions.filter(s => s.status === "expiring").length,
+            expired: businessSubscriptions.filter(s => s.status === "expired").length
           }
         });
 
@@ -1250,6 +1407,7 @@ total: subscriptions.length,
             status,
             payment_status,
             activation_status,
+            is_test,
             created_at
           FROM orders
           ORDER BY created_at DESC
@@ -1274,6 +1432,8 @@ total: subscriptions.length,
             status: row.status,
             paymentStatus: row.payment_status,
             activationStatus: row.activation_status,
+            isTest: Number(row.is_test||0)===1,
+            isRenewal: Number(row.is_renewal||0)===1,
             createdAt: row.created_at
           };
         });
@@ -1307,21 +1467,80 @@ total: subscriptions.length,
       if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
       try {
         await ensureOrdersTable(env);
+        await ensureClientAuthTables(env);
         const result = await env.DB.prepare(`
           SELECT customers.id, customers.first_name, customers.last_name, customers.whatsapp,
-            customers.created_at, customers.updated_at,
+            customers.created_at, customers.updated_at, client_auth.customer_id AS account_id,
+            COALESCE(client_auth.is_test,0) AS is_test,
             COUNT(DISTINCT orders.id) AS orders_count,
-            COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
+            COUNT(DISTINCT CASE WHEN COALESCE(orders.is_test,0)=0 THEN orders.id END) AS real_orders_count,
+            COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' AND COALESCE(orders.is_test,0)=0 THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
             MAX(orders.created_at) AS last_order_at
-          FROM customers LEFT JOIN orders ON orders.customer_id = customers.id
+          FROM customers
+          LEFT JOIN client_auth ON client_auth.customer_id=customers.id
+          LEFT JOIN orders ON orders.customer_id = customers.id
           GROUP BY customers.id ORDER BY customers.updated_at DESC, customers.created_at DESC
         `).all();
         return json({ success: true, customers: (result.results || []).map(row => ({
           id: row.id, firstName: row.first_name, lastName: row.last_name, whatsapp: row.whatsapp,
-          createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0),
-          paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at
+          createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0), realOrdersCount:Number(row.real_orders_count||0),
+          paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at,
+          hasClientAccount:Boolean(row.account_id), isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les clients." }, 500); }
+    }
+
+    if (url.pathname === "/api/admin/analytics" && request.method === "GET") {
+      if(!(await requireAdmin(request,env)))return json({error:"Accès non autorisé."},401);
+      try{
+        await ensureOrdersTable(env);await ensureAnalyticsTables(env);await ensureClientAuthTables(env);
+        const [audience,registrations,buyers,orders,revenue,repeatBuyers,activeSubs,renewals,averageBasket,monthlyAudience,monthlyRegistrations,monthlySales]=await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS visits,COUNT(DISTINCT visitor_id) AS visitors FROM site_visits").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM client_registration_events WHERE COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT COUNT(DISTINCT customer_id) AS total FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM orders WHERE COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT COALESCE(SUM(p.amount_xaf),0) AS total FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM (SELECT customer_id FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0 GROUP BY customer_id HAVING COUNT(*)>=2)").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM subscriptions s JOIN orders o ON o.id=s.order_id WHERE COALESCE(o.is_test,0)=0 AND date(s.expiration_date)>=date('now')").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM orders WHERE COALESCE(is_test,0)=0 AND COALESCE(is_renewal,0)=1").first(),
+          env.DB.prepare("SELECT COALESCE(AVG(total_xaf),0) AS total FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0").first(),
+          env.DB.prepare("SELECT substr(visited_at,1,7) AS month,COUNT(*) AS visits,COUNT(DISTINCT visitor_id) AS visitors FROM site_visits GROUP BY substr(visited_at,1,7) ORDER BY month DESC LIMIT 12").all(),
+          env.DB.prepare("SELECT substr(registered_at,1,7) AS month,COUNT(*) AS total FROM client_registration_events WHERE COALESCE(is_test,0)=0 GROUP BY substr(registered_at,1,7) ORDER BY month DESC LIMIT 12").all(),
+          env.DB.prepare("SELECT substr(p.paid_at,1,7) AS month,COUNT(*) AS payments,COALESCE(SUM(p.amount_xaf),0) AS revenue FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0 GROUP BY substr(p.paid_at,1,7) ORDER BY month DESC LIMIT 12").all()
+        ]);
+        const visitors=Number(audience?.visitors||0),buyersCount=Number(buyers?.total||0);
+        return json({success:true,summary:{visits:Number(audience?.visits||0),visitors,registrations:Number(registrations?.total||0),buyers:buyersCount,orders:Number(orders?.total||0),revenue:Number(revenue?.total||0),repeatBuyers:Number(repeatBuyers?.total||0),activeSubscriptions:Number(activeSubs?.total||0),renewals:Number(renewals?.total||0),averageBasket:Number(averageBasket?.total||0),conversion:visitors?Number((buyersCount/visitors*100).toFixed(1)):0},monthlyAudience:monthlyAudience.results||[],monthlyRegistrations:monthlyRegistrations.results||[],monthlySales:monthlySales.results||[]});
+      }catch{return json({error:"Impossible de charger les statistiques."},500);}
+    }
+
+    if (url.pathname === "/api/admin/customers/approve-registration" && request.method === "POST") {
+      const session=await getSessionPayload(request,env.ADMIN_SESSION_SECRET||"");
+      if(!session||session.role!=="owner")return json({error:"Seul le propriétaire peut autoriser une inscription."},403);
+      try{
+        const body=await request.json(),customerId=String(body.customerId||"");
+        if(!customerId)return json({error:"Client invalide."},400);
+        await ensureClientAuthTables(env);
+        const customer=await env.DB.prepare("SELECT id FROM customers WHERE id=?").bind(customerId).first();
+        if(!customer)return json({error:"Client introuvable."},404);
+        const account=await env.DB.prepare("SELECT customer_id FROM client_auth WHERE customer_id=?").bind(customerId).first();
+        if(account)return json({error:"Ce client possède déjà un compte."},409);
+        await env.DB.prepare("INSERT INTO client_registration_approvals (customer_id,expires_at) VALUES (?,?) ON CONFLICT(customer_id) DO UPDATE SET expires_at=excluded.expires_at").bind(customerId,Date.now()+7*24*60*60*1000).run();
+        return json({success:true,message:"Inscription autorisée pendant 7 jours."});
+      }catch{return json({error:"Impossible d'autoriser cette inscription."},500);}
+    }
+
+    if (url.pathname === "/api/admin/customers/test-mode" && request.method === "POST") {
+      const session=await getSessionPayload(request,env.ADMIN_SESSION_SECRET||"");
+      if(!session||session.role!=="owner")return json({error:"Seul le propriétaire peut modifier le mode test."},403);
+      try{
+        const body=await request.json(),customerId=String(body.customerId||""),enabled=body.enabled===true;
+        if(!customerId)return json({error:"Client invalide."},400);
+        await ensureClientAuthTables(env);
+        const result=await env.DB.prepare("UPDATE client_auth SET is_test=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(enabled?1:0,customerId).run();
+        if(!result.meta?.changes)return json({error:"Ce client n'a pas encore de compte client."},404);
+        await env.DB.prepare("UPDATE client_registration_events SET is_test=? WHERE customer_id=?").bind(enabled?1:0,customerId).run();
+        return json({success:true,isTest:enabled});
+      }catch{return json({error:"Impossible de modifier le mode test."},500);}
     }
 
     // Historique des paiements
@@ -1332,15 +1551,17 @@ total: subscriptions.length,
         const result = await env.DB.prepare(`
           SELECT payments.id, payments.order_id, payments.customer_id, payments.amount_xaf,
             payments.method, payments.reference, payments.status, payments.paid_at,
-            customers.first_name, customers.last_name, customers.whatsapp
+            customers.first_name, customers.last_name, customers.whatsapp,
+            COALESCE(orders.is_test,0) AS is_test
           FROM payments LEFT JOIN customers ON customers.id = payments.customer_id
+          LEFT JOIN orders ON orders.id=payments.order_id
           ORDER BY payments.paid_at DESC, payments.created_at DESC
         `).all();
         return json({ success: true, payments: (result.results || []).map(row => ({
           id: row.id, orderId: row.order_id, customerId: row.customer_id,
           amount: Number(row.amount_xaf || 0), method: row.method, reference: row.reference,
           status: row.status, paidAt: row.paid_at, firstName: row.first_name || "",
-          lastName: row.last_name || "", whatsapp: row.whatsapp || ""
+          lastName: row.last_name || "", whatsapp: row.whatsapp || "", isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les paiements." }, 500); }
     }
@@ -1353,7 +1574,9 @@ total: subscriptions.length,
         await ensureFinanceTable(env);
         await ensureCustomerPaymentTables(env);
         const revenueRow = await env.DB.prepare(`
-          SELECT COALESCE(SUM(amount_xaf), 0) AS total FROM payments WHERE status = 'confirmed'
+          SELECT COALESCE(SUM(payments.amount_xaf), 0) AS total
+          FROM payments JOIN orders ON orders.id=payments.order_id
+          WHERE payments.status='confirmed' AND COALESCE(orders.is_test,0)=0
         `).first();
         const costs = await env.DB.prepare(`
           SELECT type, COALESCE(SUM(amount_xaf), 0) AS total FROM finance_entries GROUP BY type
@@ -1419,6 +1642,20 @@ total: subscriptions.length,
     // Vérification de santé du serveur
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ status: "ok" });
+    }
+
+    // Portes d'entrée unifiées de STREAM242 : même application, espaces selon le rôle.
+    if (request.method === "GET" && !url.searchParams.has("__stream242_asset")) {
+      if (url.pathname === "/connexion" || url.pathname === "/connexion/") {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/client.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
+      if (url.pathname === "/administration" || url.pathname === "/administration/") {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/admin.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
     }
 
     // Affichage des fichiers du site

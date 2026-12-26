@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#080808">
+<title>Mon espace | STREAM242</title>
+<style>
+:root{--bg:#080808;--panel:#141414;--panel2:#1d1d1d;--red:#e50914;--white:#fff;--muted:#aaa;--line:#303030;--green:#39c982;--yellow:#ffbf55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,Helvetica,sans-serif;min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}
+header{height:70px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #282828;background:#090909;position:sticky;top:0;z-index:10}
+.logo{font-size:24px;font-weight:900;letter-spacing:-1px}.logo span{color:var(--red)}
+.menu-wrap{position:relative}.menu-btn{width:43px;height:42px;border:1px solid #5a292d;border-radius:11px;background:linear-gradient(145deg,#211416,#111);color:#fff;font-size:25px;display:grid;place-items:center;box-shadow:0 8px 24px #0007}
+.menu{display:none;position:absolute;right:0;top:52px;width:235px;background:linear-gradient(155deg,#1d1d1f,#0d0d0e);border:1px solid #5a292d;border-radius:15px;padding:9px;box-shadow:0 22px 65px #000c,0 0 24px #8b151c22;backdrop-filter:blur(16px)}.menu.show{display:block;animation:menuReveal .22s ease-out both}.menu button,.menu a{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 13px;border:1px solid transparent;border-radius:10px;background:transparent;color:#f5f5f5;text-decoration:none;font-size:13px;transition:.18s}.menu button:before,.menu a:before{content:"✦";display:grid;place-items:center;width:31px;height:31px;flex:none;border-radius:9px;background:linear-gradient(145deg,#401317,#211012);color:#ff6269}.menu button:hover,.menu a:hover{background:linear-gradient(100deg,#351316,#1b1112);border-color:#61252b}@keyframes menuReveal{from{opacity:0;transform:translateY(-7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+main{width:min(760px,92%);margin:35px auto 70px}.eyebrow{font-size:10px;letter-spacing:2px;color:#ff6269;font-weight:bold}.heading{font-size:29px;margin:9px 0 5px}.sub{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 24px}
+.panel{background:linear-gradient(145deg,#171717,#101010);border:1px solid var(--line);border-radius:14px;padding:21px;margin:14px 0}.auth{max-width:440px;margin:55px auto}.auth h1{font-size:24px;margin:0 0 8px}.tabs{display:flex;gap:8px;margin:18px 0}.tabs button{flex:1;background:#222;border:1px solid #3a3a3a;color:#aaa;padding:11px;border-radius:8px}.tabs button.active{background:#351316;border-color:#9d252d;color:#fff}
+.field{margin:12px 0}.field label{display:block;color:#ccc;font-size:12px;margin-bottom:7px}.field input,.field select{width:100%;padding:13px;background:#090909;border:1px solid #3a3a3a;border-radius:8px;color:#fff;outline:none}.field input:focus,.field select:focus{border-color:var(--red)}.hint{font-size:11px;color:#888;line-height:1.5;margin:6px 0}.primary{width:100%;padding:14px;border:0;border-radius:8px;background:var(--red);color:white;font-weight:bold;margin-top:12px}.secondary{padding:11px 14px;border:1px solid #444;border-radius:8px;background:#242424;color:#fff}.error{color:#ff777c;font-size:12px;margin-top:10px}.success{color:#65d99a;font-size:12px;margin-top:10px}
+.hidden{display:none!important}.welcome{padding:25px;background:radial-gradient(ellipse at 85% 15%,#491216 0%,#211012 35%,#151515 75%);border:1px solid #542126;border-radius:15px;margin-bottom:17px}.welcome h1{font-size:27px;margin:9px 0}.welcome p{color:#c6babb;font-size:13px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.tile{display:flex;align-items:center;gap:12px;text-align:left;padding:17px;background:#171717;border:1px solid #303030;border-radius:12px;color:#fff}.tile:hover{border-color:#8e252b}.tile .ico{width:39px;height:39px;border-radius:10px;background:#321316;color:#ff5961;display:grid;place-items:center;font-size:19px;flex:none}.tile strong{display:block;font-size:13px}.tile small{display:block;color:#999;font-size:11px;margin-top:5px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:28px 0 13px}.section-head h2{font-size:19px;margin:0}.back{background:transparent;border:1px solid #444;color:#ddd;border-radius:7px;padding:8px 11px;font-size:12px}
+.order{background:#151515;border:1px solid #303030;border-radius:12px;padding:16px;margin:12px 0}.order-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.ref{font-size:11px;color:#999;overflow-wrap:anywhere}.status{font-size:10px;font-weight:bold;border-radius:20px;padding:7px 10px;background:#382a16;color:var(--yellow)}.status.confirmed{background:#123321;color:#65d99a}.items{margin:13px 0;color:#ddd;font-size:13px;line-height:1.7}.sub-card{background:#0d0d0d;border:1px solid #303030;border-radius:9px;padding:13px;margin-top:10px}.sub-card h3{font-size:14px;margin:0 0 8px}.dates{display:grid;grid-template-columns:1fr 1fr;gap:9px}.date{background:#1b1b1b;border-radius:7px;padding:10px}.date small{display:block;color:#888;font-size:9px;letter-spacing:1px;margin-bottom:5px}.date strong{font-size:12px}.notice{margin-top:12px;background:#14251b;border:1px solid #28553a;border-radius:9px;padding:12px;color:#c6f1d7;font-size:12px;line-height:1.6}
+.profile-line{padding:15px 2px;border-bottom:1px solid #39282b;font-size:13px;display:flex;justify-content:space-between;gap:12px}.profile-line span{color:#aaa}.profile-line strong{text-align:right;overflow-wrap:anywhere;color:#fff}
+footer{text-align:center;color:#666;font-size:11px;padding:25px;border-top:1px solid #252525}
+@media(max-width:520px){header{padding:0 4%;height:64px}.logo{font-size:21px}main{margin:25px auto 55px}.heading{font-size:25px}.panel{padding:16px}.grid{gap:8px}.tile{padding:13px;gap:9px}.tile .ico{width:34px;height:34px}.tile strong{font-size:12px}.dates{grid-template-columns:1fr 1fr}}
+body.booting>header,body.booting>main,body.booting>footer{visibility:hidden!important}.intro-splash{position:fixed;inset:0;z-index:1000;overflow:hidden;background:radial-gradient(ellipse at 50% 52%,#351016 0%,#190b10 34%,#0b080a 70%,#050405 100%);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .42s ease,visibility .42s ease;isolation:isolate}
+.intro-splash:before{content:"";position:absolute;inset:-30%;z-index:-1;background:radial-gradient(ellipse at 50% 50%,#a4142b30 0%,transparent 55%),conic-gradient(from 0deg at 50% 50%,transparent 0 30%,#a20e2518 40%,transparent 52% 72%,#ed173518 82%,transparent 92%);filter:blur(34px);animation:introAmbient 14s linear infinite;will-change:transform}
+.intro-splash:after{content:"";position:absolute;left:-60%;top:50%;width:60%;height:2px;z-index:1;background:linear-gradient(90deg,transparent,#fff,#ff274a,transparent);box-shadow:0 0 18px #ff2349,0 0 42px #e51c3d88;opacity:0;transform:translate3d(0,-50%,0);animation:introBeam 1.25s .7s ease-out both}
+.intro-splash.show{opacity:1;visibility:visible}
+.intro-splash>div{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:20px;transform:translateZ(0)}
+.intro-splash.is-closing .intro-logo{opacity:0!important;animation:none!important;visibility:hidden!important}
+.intro-splash.text-welcome .intro-logo{display:none!important;opacity:0!important;visibility:hidden!important}.intro-splash.text-welcome .intro-logo{display:block!important;opacity:1!important;visibility:visible!important;animation:introWelcomeLogo .75s .18s both!important}
+.intro-logo{font-size:clamp(38px,10vw,68px);font-weight:950;letter-spacing:-3px;color:#fff;text-align:center;white-space:nowrap;text-shadow:0 0 28px #a51b24,0 8px 30px #000;transform-origin:center;will-change:transform,opacity;backface-visibility:hidden;transform:translate3d(0,0,0) scale(.7)}
+.intro-logo span{color:#ed1c2a;text-shadow:0 0 18px #ff1c43aa,0 0 55px #e51c3d66}
+.intro-splash.cinematic .intro-logo{animation:introCinematicZoom 5.56s cubic-bezier(.22,.72,.18,1) both}
+.intro-caption{display:block;text-align:center;color:#e5cdd1;font-size:clamp(9px,2vw,11px);letter-spacing:5px;margin-top:16px;opacity:0;animation:introFade .8s 1.7s ease both}
+.intro-caption[hidden]{display:none}
+@keyframes introAmbient{to{transform:rotate(360deg) scale(1.04)}}
+@keyframes introBeam{0%{opacity:0;transform:translate3d(0,-50%,0)}18%{opacity:1}100%{opacity:0;transform:translate3d(270vw,-50%,0)}}
+@keyframes introCinematicZoom{0%{opacity:0;transform:translate3d(0,0,0) scale(.70)}9%{opacity:1;transform:translate3d(0,0,0) scale(.88)}24%{opacity:1;transform:translate3d(0,0,0) scale(1)}54%{opacity:1;transform:translate3d(0,0,0) scale(1.045)}66%{opacity:1;transform:translate3d(0,0,0) scale(1.12)}100%{opacity:1;transform:translate3d(0,0,0) scale(8.5)}}
+@keyframes introFade{from{opacity:0;letter-spacing:9px}to{opacity:.9;letter-spacing:5px}}
+@keyframes introWelcomeLogo{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.intro-splash.welcome-mode>div{width:min(92%,560px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.intro-splash.welcome-mode .intro-logo{display:block;order:3;animation:introWelcomeLogo .75s .18s both}
+.intro-splash.welcome-mode .intro-caption{display:contents;letter-spacing:1px;line-height:1.6;margin:0;opacity:1;animation:none}
+.intro-splash.welcome-mode .intro-caption strong{order:1;font-size:14px;color:#fff;letter-spacing:1.5px}
+.intro-splash.welcome-mode .intro-caption .welcome-brand-label{order:2;font-size:10px;letter-spacing:3px;color:#c6a7a9}
+.intro-splash.welcome-mode .intro-caption span:last-child{order:4;font-size:11px;letter-spacing:1.5px;color:#d5bfc1}
+.intro-splash.welcome-mode .intro-caption{display:contents}
+@media(prefers-reduced-motion:reduce){.intro-splash:before,.intro-splash:after,.intro-splash.cinematic .intro-logo,.intro-caption{animation:none!important}.intro-splash.cinematic .intro-logo{opacity:1;transform:none}.intro-caption{opacity:1}}
+@keyframes clientSectionEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+#authView:not(.hidden),#clientView:not(.hidden){animation:clientSectionEnter .28s cubic-bezier(.2,.7,.2,1) both}
+#clientView section:not(.hidden){animation:clientSectionEnter .24s cubic-bezier(.2,.7,.2,1) both}
+@media(prefers-reduced-motion:reduce){#authView:not(.hidden),#clientView:not(.hidden),#clientView section:not(.hidden){animation:none!important}}
+
+/* Effet 3 — accueil client, reprise fidèle de la démonstration validée */
+.intro-splash.effect3-mode{transition:opacity .45s ease,visibility .45s ease;background:#080808}
+.intro-splash.effect3-mode:before,.intro-splash.effect3-mode:after{display:none}
+.intro-splash.effect3-mode>div:first-child{display:none}
+.intro-splash.effect3-mode>.effect3-stage{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;transform:none}
+.effect3-stage{display:none;position:absolute;inset:0;width:100%;height:100%;min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 16% 18%,#541016 0%,transparent 38%),radial-gradient(ellipse at 86% 78%,#3a1015 0%,transparent 42%),linear-gradient(125deg,#171316 0%,#241014 34%,#101014 67%,#1b1013 100%);color:#f5f5f5}
+.e3-aura{position:absolute;inset:-20%;background:radial-gradient(ellipse at 25% 35%,#a91c2838 0%,transparent 34%),radial-gradient(ellipse at 78% 62%,#b51b2730 0%,transparent 32%),radial-gradient(ellipse at 50% 50%,#8e172326 0%,transparent 58%);filter:blur(32px);animation:e3Atmosphere 9s ease-in-out 0s 1 alternate both;pointer-events:none}
+@keyframes e3Atmosphere{0%,100%{transform:translate3d(-2%,1%,0) scale(1);opacity:.72}50%{transform:translate3d(3%,-2%,0) scale(1.12);opacity:1}}
+.e3-redline{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,#d71920,transparent);box-shadow:0 0 22px #d71920;transform:scaleX(0);animation:e3Redline 14s ease both}
+.e3-grain{position:absolute;inset:0;z-index:8;opacity:.09;background-image:radial-gradient(#fff .5px,transparent .5px);background-size:5px 5px;pointer-events:none}
+.e3-nameScene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;animation:e3NameScene 14s ease both}
+.e3-small{font-size:10px;letter-spacing:.36em;color:#aaa;margin-bottom:25px;opacity:0;animation:e3Small 14s both}
+.e3-name{font-size:clamp(36px,7vw,70px);font-weight:800;letter-spacing:-.035em;margin:0 18px;opacity:0;clip-path:inset(0 100% 0 0);animation:e3Name 14s cubic-bezier(.7,0,.2,1) both}
+.e3-nameLine{height:2px;width:0;margin-top:24px;background:#d71920;box-shadow:0 0 20px #d71920;animation:e3NameLine 14s ease both}
+.e3-hint{font-size:11px;letter-spacing:.23em;color:#999;margin-top:20px;opacity:0;animation:e3Hint 14s both}
+.e3-brandScene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;animation:e3BrandScene 14s ease both}
+.e3-slashes{position:absolute;inset:0;overflow:hidden}
+.e3-slash{position:absolute;left:-35%;width:170%;height:1px;background:linear-gradient(90deg,transparent,#d71920,transparent);transform:rotate(-18deg);opacity:0}
+.e3-slash.one{top:36%;animation:e3Slash1 14s both}.e3-slash.two{top:66%;animation:e3Slash2 14s both}
+.e3-brandLock{position:relative;display:flex;flex-direction:column;align-items:center;transform:translateY(25px);opacity:0;animation:e3BrandLock 14s cubic-bezier(.2,.8,.2,1) both}
+.e3-logo{font-size:clamp(58px,12vw,104px);font-weight:950;letter-spacing:-.09em;line-height:1;text-shadow:0 10px 45px #000}
+.e3-logo span,.e3-mini span{color:#d71920}
+.e3-brandbar{height:3px;width:0;background:linear-gradient(90deg,#6e0b11,#e11d2b,#6e0b11);margin-top:18px;animation:e3Brandbar 14s ease both}
+.e3-tag{font-size:10px;letter-spacing:.42em;color:#bbb;margin-top:18px;opacity:0;animation:e3Tag 14s both}
+.e3-shop{position:absolute;inset:0;background:#080808;opacity:0;animation:e3Shop 14s cubic-bezier(.2,.7,.2,1) both;overflow:hidden}
+.e3-shop:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#080808 0%,#12090b 50%,#080808 100%);opacity:.9}
+.e3-shopHead{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:clamp(22px,4vw,42px) clamp(22px,5vw,56px);border-bottom:1px solid #ffffff20;opacity:0;animation:e3ShopHead 14s both}
+.e3-mini{font-size:23px;font-weight:900;letter-spacing:-.07em}
+.e3-avatar{width:36px;height:36px;border:1px solid #d71920;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:bold}
+.e3-main{position:relative;z-index:2;padding:clamp(28px,5vh,54px) clamp(22px,5vw,56px)}
+.e3-copy{opacity:0;transform:translateX(-35px);animation:e3Copy 14s cubic-bezier(.2,.7,.2,1) both}
+.e3-eyebrow{font-size:10px;letter-spacing:.3em;color:#e34b53}
+.e3-headline{font-size:clamp(30px,5.4vw,54px);line-height:1.08;font-weight:850;letter-spacing:-.045em;margin:13px 0}
+.e3-headline span{color:#d71920}.e3-desc{font-size:14px;color:#aaa}
+.e3-shelf{position:relative;z-index:2;margin:clamp(28px,5vh,48px) clamp(22px,5vw,56px) 0;opacity:0;animation:e3Shelf 14s ease both}
+.e3-shelfTitle{font-weight:700;margin-bottom:15px;display:flex;justify-content:space-between}
+.e3-shelfTitle small{font-size:9px;letter-spacing:.2em;color:#888;font-weight:400}
+.e3-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.e3-card{height:clamp(112px,20vh,180px);border-radius:10px;border:1px solid #ffffff1c;position:relative;overflow:hidden;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;background:#151515;transform:translateY(45px) rotateX(12deg);opacity:0;animation:e3Card 14s cubic-bezier(.2,.7,.2,1) both}
+.e3-card:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 20%,#d7192029 100%)}
+.e3-card:nth-child(2):before{background:linear-gradient(145deg,transparent 20%,#ffffff18 100%)}
+.e3-card:nth-child(3):before{background:linear-gradient(145deg,transparent 20%,#d7192038 100%)}
+.e3-card b,.e3-card small{position:relative}.e3-card b{font-size:clamp(13px,2vw,18px)}.e3-card small{font-size:10px;color:#aaa;margin-top:5px}
+.e3-card:nth-child(1){animation-delay:0s}.e3-card:nth-child(2){animation-delay:.12s}.e3-card:nth-child(3){animation-delay:.24s}
+.e3-foot{position:absolute;z-index:2;bottom:22px;left:clamp(22px,5vw,56px);font-size:9px;letter-spacing:.22em;color:#777;opacity:0;animation:e3Foot 14s both}
+@keyframes e3Redline{0%,5%{transform:scaleX(0);opacity:0}13%{transform:scaleX(1);opacity:1}27%,100%{transform:scaleX(0);opacity:0}}
+@keyframes e3Small{0%,3%{opacity:0;transform:translateY(10px)}8%,24%{opacity:1;transform:none}30%,100%{opacity:0}}
+@keyframes e3Name{0%,4%{opacity:0;clip-path:inset(0 100% 0 0)}13%,25%{opacity:1;clip-path:inset(0 0 0 0)}31%,100%{opacity:0;clip-path:inset(0 0 0 100%)}}
+@keyframes e3NameLine{0%,11%{width:0}19%,25%{width:min(240px,50vw)}31%,100%{width:0}}
+@keyframes e3Hint{0%,15%{opacity:0}21%,25%{opacity:1}30%,100%{opacity:0}}
+@keyframes e3NameScene{0%,28%{visibility:visible}34%,100%{visibility:hidden}}
+@keyframes e3BrandScene{0%,27%{opacity:0}35%,58%{opacity:1}67%,100%{opacity:0}}
+@keyframes e3Slash1{0%,30%{opacity:0;transform:translateX(-20%) rotate(-18deg)}40%{opacity:1}56%,100%{opacity:0;transform:translateX(45%) rotate(-18deg)}}
+@keyframes e3Slash2{0%,34%{opacity:0;transform:translateX(20%) rotate(-18deg)}44%{opacity:.8}59%,100%{opacity:0;transform:translateX(-40%) rotate(-18deg)}}
+@keyframes e3BrandLock{0%,32%{opacity:0;transform:translateY(25px)}42%,60%{opacity:1;transform:none}67%,100%{opacity:0;transform:translateY(-15px)}}
+@keyframes e3Brandbar{0%,38%{width:0}49%,61%{width:min(230px,48vw)}68%,100%{width:0}}
+@keyframes e3Tag{0%,43%{opacity:0;letter-spacing:.7em}51%,61%{opacity:1;letter-spacing:.42em}68%,100%{opacity:0}}
+@keyframes e3Shop{0%,57%{opacity:0}70%,96%{opacity:1}100%{opacity:0}}
+@keyframes e3ShopHead{0%,66%{opacity:0;transform:translateY(-14px)}77%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Copy{0%,68%{opacity:0;transform:translateX(-35px)}80%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Shelf{0%,74%{opacity:0}85%,97%{opacity:1}100%{opacity:0}}
+@keyframes e3Card{0%,77%{opacity:0;transform:translateY(45px) rotateX(12deg)}88%,97%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes e3Foot{0%,82%{opacity:0}91%,97%{opacity:1}100%{opacity:0}}
+@media(max-width:560px){.e3-main{padding:30px 20px}.e3-shelf{margin-left:20px;margin-right:20px}.e3-cards{gap:8px}.e3-card{padding:9px}.e3-desc{font-size:12px}.e3-shopHead{padding:22px 20px}}
+@media(prefers-reduced-motion:reduce){.intro-splash.effect3-mode .effect3-stage *{animation:none!important}.intro-splash.effect3-mode .e3-nameScene{visibility:hidden}.intro-splash.effect3-mode .e3-brandScene{display:none}.intro-splash.effect3-mode .e3-shop,.intro-splash.effect3-mode .e3-shopHead,.intro-splash.effect3-mode .e3-copy,.intro-splash.effect3-mode .e3-shelf,.intro-splash.effect3-mode .e3-card{opacity:1;transform:none}}
+
+
+/* STREAM242 — transition fluide et accueil client simplifié */
+body.booting>header,body.booting>main,body.booting>footer{visibility:visible!important}
+.intro-splash.effect3-mode{opacity:1;visibility:visible;transition:none;background:radial-gradient(ellipse at 50% 45%,#261015 0%,#100b0e 55%,#070708 100%)}
+.intro-splash.effect3-mode:before,.intro-splash.effect3-mode:after{display:none!important}
+.intro-splash.effect3-mode>div:first-child{display:none!important}
+.intro-splash.effect3-mode>.effect3-stage{display:block!important;position:absolute;inset:0;width:100%;height:100%;min-height:100%;background:radial-gradient(ellipse at 50% 45%,#301016 0%,#151014 48%,#080809 100%)}
+.intro-splash.effect3-mode .e3-aura{animation:none!important;filter:blur(48px);opacity:.75}
+.intro-splash.effect3-mode .e3-redline,.intro-splash.effect3-mode .e3-brandScene,.intro-splash.effect3-mode .e3-shop,.intro-splash.effect3-mode .e3-grain{display:none!important}
+.intro-splash.effect3-mode .e3-nameScene{z-index:3;visibility:visible!important;display:flex;align-items:center;justify-content:center;gap:0;padding:24px;animation:e3WelcomeReveal .85s ease-out both}
+.intro-splash.effect3-mode .e3-small,.intro-splash.effect3-mode .e3-name,.intro-splash.effect3-mode .e3-nameLine,.intro-splash.effect3-mode .e3-hint{animation:none!important;opacity:1!important;transform:none!important;clip-path:none!important;visibility:visible!important}
+.intro-splash.effect3-mode .e3-small{font-size:10px;letter-spacing:.24em;color:#c9aeb2;margin:0 0 22px}
+.intro-splash.effect3-mode .e3-name{font-size:clamp(34px,7vw,66px);font-weight:800;letter-spacing:-.035em;margin:0 12px;white-space:normal;overflow-wrap:anywhere;text-shadow:0 8px 34px #0009}
+.intro-splash.effect3-mode .e3-nameLine{width:min(190px,42vw);height:2px;margin:22px 0;background:linear-gradient(90deg,transparent,#e21c2b,transparent);box-shadow:0 0 15px #d7192055}
+.intro-splash.effect3-mode .e3-welcome-copy{font-size:clamp(15px,2.8vw,19px);font-weight:600;color:#f3e9ea;letter-spacing:.01em;text-align:center;margin:0 0 22px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px}
+.intro-splash.effect3-mode .e3-welcome-inline-logo{display:inline-block;font-size:clamp(22px,4.8vw,31px);font-weight:950;letter-spacing:-.075em;line-height:1;color:#fff;text-shadow:0 8px 34px #000b;white-space:nowrap}
+.intro-splash.effect3-mode .e3-welcome-inline-logo span{color:#e51c2b}
+.intro-splash.effect3-mode .e3-hint{font-size:10px;letter-spacing:.28em;color:#c9aeb2;margin-top:17px;text-align:center}
+@keyframes e3WelcomeReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.intro-splash.effect3-mode .e3-nameScene{animation:none!important;opacity:1!important}}
+</style>
+</head>
+<body class="booting">
+<div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo" id="introTitle">STREAM<span>242</span></div><span class="intro-caption" id="introCaption" hidden>VOTRE EXPÉRIENCE COMMENCE ICI</span></div><div id="effect3Stage" class="effect3-stage"><div class="e3-aura"></div><div class="e3-redline"></div><section class="e3-nameScene"><div class="e3-small">VOTRE ESPACE PERSONNEL</div><div class="e3-name" id="effect3Name">Client</div><div class="e3-nameLine"></div><div class="e3-welcome-copy">Bienvenue chez <span class="e3-welcome-inline-logo">STREAM<span>242</span></span></div><div class="e3-hint">VOTRE EXPÉRIENCE COMMENCE ICI</div></section><section class="e3-brandScene"><div class="e3-slashes"><i class="e3-slash one"></i><i class="e3-slash two"></i></div><div class="e3-brandLock"><div class="e3-logo">STREAM<span>242</span></div><div class="e3-brandbar"></div><div class="e3-tag">VOTRE EXPÉRIENCE COMMENCE ICI</div></div></section><section class="e3-shop"><div class="e3-shopHead"><div class="e3-mini">STREAM<span>242</span></div><div class="e3-avatar" id="effect3Avatar">S</div></div><div class="e3-main"><div class="e3-copy"><div class="e3-eyebrow">BIENVENUE DANS VOTRE ESPACE</div><div class="e3-headline">Votre univers digital.<br><span>Le meilleur du streaming.</span></div><div class="e3-desc">Vos divertissements préférés, au même endroit.</div></div></div><div class="e3-shelf"><div class="e3-shelfTitle">À découvrir <small>VOTRE SÉLECTION</small></div><div class="e3-cards"><div class="e3-card"><b>Netflix</b><small>Films & séries</small></div><div class="e3-card"><b>Prime Video</b><small>Vos programmes</small></div><div class="e3-card"><b>Canal+</b><small>Divertissement</small></div></div></div><div class="e3-foot">STREAM242 · LE STREAMING, AUTREMENT</div></section><div class="e3-grain"></div></div></div>
+<header>
+ <a class="logo" href="index.html" style="color:white;text-decoration:none">STREAM<span>242</span></a>
+ <div class="menu-wrap" id="clientMenuWrap" style="display:none">
+  <button class="menu-btn" aria-label="Ouvrir le menu" onclick="toggleMenu()">⋮</button>
+  <nav class="menu" id="menu">
+   <a href="index.html">Boutique</a>
+   <button onclick="showSection('home')">Mon espace</button>
+   <button onclick="showSection('orders')">Mes commandes</button>
+   <button onclick="showSection('profile')">Mon profil</button>
+   <button onclick="contactSupport()">Assistance WhatsApp</button>
+  </nav>
+ </div>
+</header>
+<main>
+ <section id="authView" class="auth panel">
+  <div class="eyebrow">ESPACE CLIENT</div>
+  <h1>Bienvenue sur STREAM242</h1>
+  <p class="sub">Connectez-vous pour retrouver vos commandes et vos abonnements.</p>
+  <div class="tabs"><button id="loginTab" class="active" onclick="setAuthMode('login')">Connexion</button><button id="registerTab" onclick="setAuthMode('register')">Créer un compte</button></div>
+  <form id="loginForm">
+   <div class="field"><label>Numéro WhatsApp</label><input id="loginPhone" type="tel" autocomplete="tel" placeholder="Votre numéro WhatsApp" required></div>
+   <div class="field"><label>PIN personnel à 6 chiffres</label><input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" placeholder="••••••" required></div>
+   <button class="primary" type="submit">Me connecter</button>
+  </form>
+  <form id="registerForm" class="hidden">
+   <div class="field"><label>Prénom</label><input id="regFirst" autocomplete="given-name" required></div>
+   <div class="field"><label>Nom</label><input id="regLast" autocomplete="family-name" required></div>
+   <div class="field"><label>Civilité</label><select id="regGender" required><option value="">Sélectionnez</option><option value="madame">Madame</option><option value="monsieur">Monsieur</option></select></div>
+   <div class="field"><label>Numéro réellement associé à votre WhatsApp</label><input id="regPhone" type="tel" autocomplete="tel" placeholder="Votre numéro WhatsApp" required></div>
+   <div class="field"><label>Créez votre PIN à 6 chiffres</label><input id="regPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+   <div class="field"><label>Confirmez votre PIN</label><input id="regPin2" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+   <p class="hint">Votre PIN est personnel. Gardez-le confidentiel et ne le partagez avec personne.</p>
+   <button class="primary" type="submit">Créer mon compte</button>
+  </form>
+  <button type="button" class="secondary" style="width:100%;margin-top:10px" onclick="contactSupport()">PIN oublié ? Contacter l’assistance</button>
+  <a href="/administration" class="secondary" style="display:block;text-align:center;text-decoration:none;width:100%;margin-top:10px;box-sizing:border-box">Accès administrateur</a>
+  <div id="authMessage" class="error"></div>
+ </section>
+
+ <section id="clientView" class="hidden">
+  <div id="homeSection">
+   <div class="welcome"><div class="eyebrow">VOTRE ESPACE PERSONNEL</div><h1>Bienvenue <span id="welcomeName">CLIENT</span></h1><p>Heureux de vous retrouver chez STREAM242.</p></div>
+   <div class="grid">
+    <button class="tile" onclick="location.href='index.html'"><span class="ico">▣</span><span><strong>Boutique</strong><small>Découvrir nos offres</small></span></button>
+    <button class="tile" onclick="showSection('orders')"><span class="ico">▤</span><span><strong>Mes commandes</strong><small>Commandes et abonnements</small></span></button>
+    <button class="tile" onclick="showSection('profile')"><span class="ico">♙</span><span><strong>Mon profil</strong><small>Mes informations personnelles</small></span></button>
+    <button class="tile" onclick="contactSupport()"><span class="ico">☏</span><span><strong>Assistance</strong><small>Nous contacter</small></span></button>
+   </div>
+   <div class="section-head"><h2>Ma dernière commande</h2><button class="back" onclick="showSection('orders')">Tout voir</button></div>
+   <div id="latestOrder"><div class="panel" style="color:#999;font-size:13px">Chargement...</div></div>
+  </div>
+
+  <div id="ordersSection" class="hidden">
+   <div class="section-head"><h2>Mes commandes</h2><button class="back" onclick="showSection('home')">Retour</button></div>
+   <p class="sub">Retrouvez vos commandes et l'historique de vos abonnements.</p>
+   <div id="ordersList"></div>
+  </div>
+
+  <div id="profileSection" class="hidden">
+   <div class="section-head"><h2>Mon profil</h2><button class="back" onclick="showSection('home')">Retour</button></div>
+   <div class="panel">
+    <h3 style="margin:0 0 12px;font-size:15px">Mes informations personnelles</h3>
+    <div class="profile-line"><span>Civilité</span><strong id="profileGender">—</strong></div>
+    <div class="profile-line"><span>Prénom</span><strong id="profileFirst">—</strong></div>
+    <div class="profile-line"><span>Nom</span><strong id="profileLast">—</strong></div>
+    <div class="profile-line"><span>Numéro WhatsApp</span><strong id="profilePhone">—</strong></div>
+    <p class="hint">Votre prénom et votre nom sont enregistrés dans votre dossier client et ne sont pas modifiables depuis cet espace. Si une erreur figure sur votre identité ou si votre numéro WhatsApp doit être corrigé, contactez l’assistance STREAM242 : toute correction sera vérifiée avant mise à jour du dossier.</p>
+    <div id="profileMessage"></div>
+   </div>
+   <div class="panel">
+    <h3 style="margin:0 0 5px;font-size:15px">Modifier mon PIN</h3>
+    <p class="hint">Saisissez votre ancien PIN, puis choisissez un nouveau PIN à 6 chiffres.</p>
+    <form id="pinForm">
+     <div class="field"><label>Ancien PIN</label><input id="oldPin" type="password" inputmode="numeric" maxlength="6" required></div>
+     <div class="field"><label>Nouveau PIN</label><input id="newPin" type="password" inputmode="numeric" maxlength="6" required></div>
+     <div class="field"><label>Confirmer le nouveau PIN</label><input id="newPin2" type="password" inputmode="numeric" maxlength="6" required></div>
+     <button class="primary" type="submit">Modifier mon PIN</button>
+    </form>
+    <div id="pinMessage"></div>
+   </div>
+  </div>
+ </section>
+</main>
+<footer>STREAM242 · Votre espace personnel</footer>
+<script>
+let client=null,orders=[],whatsappBusiness="";
+const $=id=>document.getElementById(id);
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Une erreur est survenue.");return d}
+function toggleMenu(){$("menu").classList.toggle("show")}
+document.addEventListener("click",e=>{if(!e.target.closest(".menu-wrap"))$("menu").classList.remove("show")});
+function setAuthMode(mode){const login=mode==="login";$("loginForm").classList.toggle("hidden",!login);$("registerForm").classList.toggle("hidden",login);$("loginTab").classList.toggle("active",login);$("registerTab").classList.toggle("active",!login);$("authMessage").textContent=""}
+function message(text,type="error",target="authMessage"){const el=$(target);el.className=type;el.textContent=text}
+function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section").classList.toggle("hidden",x!==name));$("menu").classList.remove("show");if(name==="orders")loadOrders();if(name==="profile")fillProfile()}
+async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
+function playIntro(title="STREAM242",force=false){
+ return new Promise(resolve=>{
+  try{
+   if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){resolve();return;}
+   if(!force&&sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return;}
+   sessionStorage.setItem("stream242_intro_seen_v2","1");
+   const splash=$("introSplash"),label=$("introTitle"),caption=$("introCaption");
+   if(!splash){resolve();return;}
+   label.innerHTML='STREAM<span>242</span>';
+   if(caption)caption.hidden=true;
+   splash.classList.remove("is-closing","text-welcome","welcome-mode");
+   splash.classList.add("cinematic","show");
+   setTimeout(()=>{
+    splash.classList.remove("show","cinematic");
+    setTimeout(()=>resolve(),440);
+   },5560);
+  }catch(e){resolve();}
+ });
+}
+function trackVisit(){
+ try{
+  let visitorId=localStorage.getItem("stream242_visitor_id");
+  if(!visitorId){visitorId=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem("stream242_visitor_id",visitorId);}
+  fetch("/api/analytics/visit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visitorId,path:"/client.html"})}).catch(()=>{});
+ }catch(e){}
+}
+async function boot(){await loadPublic();const pageParams=new URLSearchParams(location.search),skipIntro=pageParams.get("skipIntro")==="1";if(skipIntro){try{sessionStorage.setItem("stream242_intro_seen_v2","1")}catch(e){}$("introSplash").classList.remove("show","cinematic","welcome-mode","effect3-mode")}try{const d=await api("/api/client/session");client=d.client;await enterClient();return}catch{}if(!skipIntro)await playIntro();$("authView").classList.remove("hidden");setAuthMode(pageParams.get("mode")==="register"?"register":"login");document.body.classList.remove("booting")}
+async function enterClient(){const destination=new URLSearchParams(location.search).get("return");if(destination==="checkout"){document.body.classList.remove("booting");location.replace("index.html?checkout=1&skipIntro=1");return}if(destination==="shop"){document.body.classList.remove("booting");location.replace("/?skipIntro=1");return}$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("clientMenuWrap").style.display="block";const title=client.gender==="madame"?"Madame ":client.gender==="monsieur"?"Monsieur ":"";$("clientGreeting").innerHTML="Bienvenue "+title+"<span id=\"welcomeName\">"+escapeHtml(client.lastName||client.firstName)+"</span>";document.body.classList.remove("booting");await loadOrders()}
+async function verifyClientSession(){const r=await fetch("/api/client/session",{credentials:"same-origin",cache:"no-store"});let d={};try{d=await r.json()}catch{}if(!r.ok||!d.success||!d.client)throw new Error("La session n’a pas été confirmée. Rechargez la page puis reconnectez-vous.");return d.client}function showClientWelcome(){return new Promise(resolve=>{const splash=$("introSplash"),name=$("effect3Name"),avatar=$("effect3Avatar");$("authView").classList.add("hidden");$("clientView").classList.add("hidden");const honorific=client.gender==="madame"?"Madame ":client.gender==="monsieur"?"Monsieur ":"";const displayName=honorific+(client.firstName||client.lastName||"Client");if(name)name.textContent=displayName;if(avatar)avatar.textContent=String(client.firstName||client.lastName||"S").trim().charAt(0).toUpperCase();splash.classList.remove("is-closing","cinematic","text-welcome","welcome-mode","effect3-mode","show");splash.classList.add("effect3-mode","show");const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(()=>resolve(),reduced?1500:8500)})}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=await verifyClientSession();await showClientWelcome();location.replace("/?skipIntro=1")}catch(err){message(err.message)}});
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}const submit=$("registerForm").querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Création du compte...";message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,gender:$("regGender").value,whatsapp:$("regPhone").value,pin:p})});client=await verifyClientSession();await showClientWelcome();location.replace("/?skipIntro=1")}catch(err){message(err.message);submit.disabled=false;submit.textContent="Créer mon compte"}});
+async function loadOrders(){try{const d=await api("/api/client/orders");orders=d.orders||[];renderOrders()}catch(err){$("ordersList").innerHTML='<div class="panel error">'+escapeHtml(err.message)+'</div>';$("latestOrder").innerHTML='<div class="panel" style="color:#999">Aucune commande à afficher.</div>'}}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function formatDate(v){if(!v)return "—";const d=new Date(String(v).replace(" ","T"));return Number.isNaN(d.getTime())?escapeHtml(v):d.toLocaleDateString("fr-FR")}
+function orderHtml(o){const confirmed=o.status==="confirmed";const subs=(o.subscriptions||[]).map(s=>'<div class="sub-card"><h3>'+escapeHtml(s.serviceName)+' · '+escapeHtml(s.duration)+'</h3><div class="dates"><div class="date"><small>DATE DE DÉBUT</small><strong>'+formatDate(s.activationDate)+'</strong></div><div class="date"><small>DATE D’EXPIRATION</small><strong>'+formatDate(s.expirationDate)+'</strong></div></div><p style="font-size:11px;color:'+(s.status==="expired"?"#ff7777":s.status==="expiring"?"#ffbf55":"#65d99a")+';margin:10px 0 0">'+(s.status==="expired"?"Abonnement expiré":s.status==="expiring"?"Expire bientôt — pensez à renouveler":"Abonnement actif")+'</p><button class="secondary" data-renew-subscription="'+escapeHtml(s.id)+'" style="margin-top:12px;width:100%">Renouveler cet abonnement</button></div>').join("");const hasActiveSubs=(o.subscriptions||[]).some(s=>s.status==="active"||s.status==="expiring");const hasSubs=(o.subscriptions||[]).length>0;const notice=hasActiveSubs?'<div class="notice"><strong>Félicitations, cher abonné !</strong><br>Votre abonnement est activé. Nous vous souhaitons une excellente expérience. En cas de difficulté, contactez notre assistance STREAM242.</div>':confirmed&&!hasSubs?'<div class="notice"><strong>Paiement confirmé !</strong><br>Votre abonnement est en cours de préparation. Vous retrouverez ici ses dates dès son activation.</div>':"";return '<article class="order"><div class="order-top"><div class="ref">Référence : '+escapeHtml(o.id)+'</div><span class="status '+(confirmed?"confirmed":"")+'">'+(confirmed?"Commande confirmée":"En attente de confirmation")+'</span></div><div class="items">'+(o.items||[]).map(x=>escapeHtml(x.name)+" · "+escapeHtml(x.duration)).join("<br>")+'</div>'+notice+subs+'</article>'}
+document.addEventListener("click",e=>{const button=e.target.closest("[data-renew-subscription]");if(button)renewSubscription(button.dataset.renewSubscription)});
+async function renewSubscription(subscriptionId){
+  try{
+    const d=await api("/api/client/renew",{method:"POST",body:JSON.stringify({subscriptionId})});
+    await loadOrders();
+    if(!whatsappBusiness){message("Votre demande est enregistrée, mais le contact WhatsApp est indisponible.","success","profileMessage");return}
+    const item=d.items?.[0]||{},text=[
+      "Bonjour STREAM242,","",
+      "Je souhaite renouveler mon abonnement.",
+      "Nom : "+client.firstName+" "+client.lastName,
+      "WhatsApp : "+client.whatsapp,
+      "Service : "+(item.name||"Abonnement"),
+      "Durée : "+(item.duration||""),
+      "Montant : "+Number(d.total||0).toLocaleString("fr-FR")+" FCFA",
+      "Référence : "+d.orderId,"",
+      "Ma demande est enregistrée et en attente de confirmation.",
+      "Merci de m'indiquer la procédure pour finaliser le renouvellement."
+    ].join("\n");
+    location.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(text);
+  }catch(err){message(err.message,"error","profileMessage");}
+}
+function renderOrders(){const html=orders.length?orders.map(orderHtml).join(""):'<div class="panel" style="text-align:center;color:#999;font-size:13px">Vous n’avez pas encore passé de commande.</div>';$("ordersList").innerHTML=html;$("latestOrder").innerHTML=orders.length?orderHtml(orders[0]):'<div class="panel" style="color:#999;font-size:13px">Aucune commande pour le moment. Découvrez nos offres dans la boutique.</div>'}
+function fillProfile(){if(!client)return;$("profileGender").textContent=client.gender==="madame"?"Madame":client.gender==="monsieur"?"Monsieur":"Non renseignée";$("profileFirst").textContent=client.firstName;$("profileLast").textContent=client.lastName;$("profilePhone").textContent=client.whatsapp}
+$("pinForm").addEventListener("submit",async e=>{e.preventDefault();const n=$("newPin").value;if(n!==$("newPin2").value){message("La confirmation du nouveau PIN ne correspond pas.","error","pinMessage");return}try{const d=await api("/api/client/change-pin",{method:"POST",body:JSON.stringify({oldPin:$("oldPin").value,newPin:n})});$("pinForm").reset();message(d.message,"success","pinMessage")}catch(err){message(err.message,"error","pinMessage")}});
+async function logout(){try{await api("/api/client/logout",{method:"POST",body:"{}"})}catch{}client=null;orders=[];$("clientMenuWrap").style.display="none";$("clientView").classList.add("hidden");$("authView").classList.remove("hidden");setAuthMode("login")}
+function contactSupport(){if(!whatsappBusiness){alert("Le contact WhatsApp est indisponible pour le moment.");return}location.href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent("Bonjour STREAM242, j'ai besoin d'assistance concernant mon compte client.")}
+trackVisit();boot();
+</script>
+</body>
+</html>

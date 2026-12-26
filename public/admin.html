@@ -215,6 +215,11 @@ label{font-size:13px;color:#ccc}
 .team-permissions label{display:flex;align-items:center;gap:8px;font-size:13px;color:#e5e5e5;padding:7px 9px;border:1px solid #303030;border-radius:9px;background:#151515}
 .team-permissions input[type="checkbox"]{width:16px;height:16px;min-width:16px;margin:0;accent-color:#e11d2e}
 .owner-only.hidden{display:none!important}
+
+@keyframes adminSectionEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+#dashboard:not(.hidden)>section:not(.hidden){animation:adminSectionEnter .26s cubic-bezier(.2,.7,.2,1) both}
+.login:not(.hidden){animation:adminSectionEnter .26s cubic-bezier(.2,.7,.2,1) both}
+@media(prefers-reduced-motion:reduce){#dashboard:not(.hidden)>section:not(.hidden),.login:not(.hidden){animation:none!important}}
 </style>
 </head>
 <body>
@@ -238,6 +243,7 @@ label{font-size:13px;color:#ccc}
       <button class="full" id="loginBtn" type="submit">Se connecter</button>
       <div id="loginError" class="error"></div>
     </form>
+    <a href="/connexion" class="secondary" style="display:block;text-align:center;text-decoration:none;margin-top:14px">Retour à l’espace client</a>
   </section>
 
   <section id="dashboard" class="hidden">
@@ -254,6 +260,7 @@ label{font-size:13px;color:#ccc}
         <button class="home-tile" data-section="subscriptions" type="button"><span class="home-icon">◷</span><span class="home-copy"><strong>Abonnements</strong><small>Suivre les activations et expirations</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="stock" type="button"><span class="home-icon">▦</span><span class="home-copy"><strong>Stock</strong><small>Gérer les comptes et profils disponibles</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="customers" type="button"><span class="home-icon">♙</span><span class="home-copy"><strong>Clients</strong><small>Consulter les fiches clients</small></span><span class="home-arrow">›</span></button>
+        <button class="home-tile" data-section="analytics" type="button"><span class="home-icon">▥</span><span class="home-copy"><strong>Statistiques et performances</strong><small>Audience, inscriptions et ventes</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="payments" type="button"><span class="home-icon">◆</span><span class="home-copy"><strong>Paiements</strong><small>Voir les paiements confirmés</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="prices" type="button"><span class="home-icon">◇</span><span class="home-copy"><strong>Offres</strong><small>Gérer les services et les tarifs</small></span><span class="home-arrow">›</span></button>
         <button class="home-tile" data-section="settings" type="button"><span class="home-icon">⚙</span><span class="home-copy"><strong>Paramètres</strong><small>Configurer les coordonnées</small></span><span class="home-arrow">›</span></button>
@@ -361,6 +368,14 @@ label{font-size:13px;color:#ccc}
       </div>
       <div id="customersList"></div><div id="customersError" class="finance-error"></div>
     </section>
+    <section id="analyticsSection" class="hidden">
+      <div class="topline"><div><h1>Statistiques et performances</h1><p>Audience, inscriptions, ventes et fidélisation.</p></div><button id="refreshAnalyticsBtn" class="secondary">Actualiser</button></div>
+      <p class="reminder-note">Les statistiques d'audience commencent à être collectées à partir de l'activation de cette fonctionnalité. Les visites sont mesurées avec un identifiant anonyme conservé sur l'appareil ; aucune adresse IP n'est enregistrée par ce module.</p>
+      <div id="analyticsStats" class="finance-stats"></div>
+      <div class="section-title"><h2>Évolution mensuelle</h2></div>
+      <div id="analyticsMonths"></div>
+      <div id="analyticsError" class="finance-error"></div>
+    </section>
     <section id="paymentsSection" class="hidden">
       <div class="topline"><div><h1>Paiements</h1><p>Registre des paiements confirmés et liés aux commandes</p></div><button id="refreshPaymentsBtn" class="secondary">Actualiser</button></div>
       <div class="finance-stats">
@@ -424,6 +439,7 @@ label{font-size:13px;color:#ccc}
             <label><input type="checkbox" name="permissions" value="finance"> Finances</label>
             <label><input type="checkbox" name="permissions" value="offers"> Offres</label>
             <label><input type="checkbox" name="permissions" value="settings"> Paramètres</label>
+            <label><input type="checkbox" name="permissions" value="analytics"> Statistiques et performances</label>
           </div>
           <div id="teamCreateError" class="finance-error"></div>
           <button id="teamCreateBtn" type="submit">Créer l’accès</button>
@@ -510,11 +526,11 @@ const subscriptionsList=document.getElementById("subscriptionsList");
 let allSubscriptions=[];
 let currentSubscriptionFilter="all";
 let currentAdmin={role:"owner",permissions:[]};
-const permissionLabels={orders:"Commandes",subscriptions:"Abonnements",stock:"Stock",customers:"Clients",payments:"Paiements",finance:"Finances",offers:"Offres",settings:"Paramètres"};
+const permissionLabels={orders:"Commandes",subscriptions:"Abonnements",stock:"Stock",customers:"Clients",payments:"Paiements",finance:"Finances",offers:"Offres",settings:"Paramètres",analytics:"Statistiques"};
 function applyAdminAccess(){
   const owner=currentAdmin.role==="owner";
   document.querySelectorAll(".owner-only").forEach(el=>el.classList.toggle("hidden",!owner));
-  const sectionMap={orders:"orders",pending:"orders",subscriptions:"subscriptions",stock:"stock",finance:"finance",customers:"customers",payments:"payments",prices:"offers",settings:"settings"};
+  const sectionMap={orders:"orders",pending:"orders",subscriptions:"subscriptions",stock:"stock",finance:"finance",customers:"customers",analytics:"analytics",payments:"payments",prices:"offers",settings:"settings"};
   document.querySelectorAll("#homeSection [data-section]").forEach(tile=>{
     const section=tile.dataset.section, permission=sectionMap[section];
     if(permission)tile.classList.toggle("hidden",!owner&&!currentAdmin.permissions.includes(permission));
@@ -632,9 +648,10 @@ function makeStatus(value,type){
 function renderOrders(orders,target=ordersList){
   target.replaceChildren();
   if(target===ordersList){
-    document.getElementById("totalOrders").textContent=orders.length;
-    document.getElementById("pendingOrders").textContent=orders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
-    document.getElementById("totalAmount").textContent=formatMoney(orders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
+    const businessOrders=orders.filter(o=>!o.isTest);
+    document.getElementById("totalOrders").textContent=businessOrders.length;
+    document.getElementById("pendingOrders").textContent=businessOrders.filter(o=>(o.paymentStatus||"pending")==="pending").length;
+    document.getElementById("totalAmount").textContent=formatMoney(businessOrders.reduce((n,o)=>n+(Number(o.total??o.totalXaf)||0),0));
   }
   if(!orders.length){addText(target,"div","Aucune commande pour le moment.","empty");return;}
   const grouped=new Map();
@@ -649,7 +666,7 @@ function renderOrders(orders,target=ordersList){
     customerOrders.forEach(order=>{
       const card=document.createElement("article");card.className="order customer-order-item";
       const head=document.createElement("div");head.className="orderhead";
-      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));
+      const identity=document.createElement("div");addText(identity,"h3","Commande "+String(order.id||"").slice(0,8));addText(identity,"div","Date : "+formatDate(order.createdAt));if(order.isTest)addText(identity,"span","COMMANDE TEST","status status-wait");if(order.isRenewal)addText(identity,"span","RENOUVELLEMENT","status status-neutral");
       const totalBox=document.createElement("div");totalBox.style.textAlign="right";addText(totalBox,"div","MONTANT TOTAL","total-label");addText(totalBox,"div",formatMoney(order.total??order.totalXaf),"total-value");
       head.append(identity,totalBox);card.appendChild(head);
       const body=document.createElement("div");body.className="orderbody";addText(body,"div","ABONNEMENTS COMMANDÉS","items-title");
@@ -660,9 +677,10 @@ function renderOrders(orders,target=ordersList){
         addText(detail,"small",formatMoney(item.price||0)+" · "+(item.activationStatus==="activated"?"Activé":"En attente d'activation"));
         let profileSelect=null;
         const serviceId=String(item.id||"");
-        const managed=orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
+        const managed=!order.isTest&&orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
         const available=orderStockProfiles.filter(p=>p.serviceId===serviceId&&!(order.items||[]).some((other,otherIndex)=>otherIndex!==index&&other.stockProfileId===p.id));
-        if(item.activationStatus==="activated"&&item.stockProfileLabel){
+        if(order.isTest){addText(detail,"small","Commande de test : aucun profil réel ne sera réservé.");}
+        else if(item.activationStatus==="activated"&&item.stockProfileLabel){
           addText(detail,"small","Profil attribué : "+item.stockProfileLabel);
         }else if(managed){
           profileSelect=document.createElement("select");profileSelect.className="order-stock-select";profileSelect.disabled=item.activationStatus==="activated";
@@ -685,7 +703,7 @@ function renderOrders(orders,target=ordersList){
       const actBox=document.createElement("div");actBox.className="track-box "+(done===(order.items||[]).length&&done>0?"paid":"waiting");addText(actBox,"small","ABONNEMENTS ACTIVÉS");addText(actBox,"strong",done+" / "+(order.items||[]).length);
       tracking.append(payBox,actBox);body.appendChild(tracking);
       const actions=document.createElement("div");actions.className="actions";const pay=document.createElement("button");pay.textContent=order.paymentStatus==="confirmed"?"Paiement confirmé":"Confirmer le paiement";pay.disabled=order.paymentStatus==="confirmed";pay.addEventListener("click",()=>updateOrder(order.id,"confirm_payment",pay));actions.appendChild(pay);body.appendChild(actions);
-      if(order.paymentStatus!=="confirmed")addText(body,"div","Confirme le paiement après avoir vérifié la réception des fonds. L'activation individuelle sera ensuite disponible.","help-text");
+      if(order.paymentStatus!=="confirmed")addText(body,"div",order.isTest?"Commande de test : tu peux confirmer sans encaissement. Aucun chiffre d'affaires ne sera comptabilisé.":"Confirme le paiement après avoir vérifié la réception des fonds. L'activation individuelle sera ensuite disponible.","help-text");
       const historyButton=document.createElement("button");historyButton.className="history-btn";historyButton.textContent="Voir l'historique";const historyBox=document.createElement("div");historyBox.className="history hidden";
       historyButton.addEventListener("click",async()=>{if(!historyBox.classList.contains("hidden")){historyBox.classList.add("hidden");historyButton.textContent="Voir l'historique";return;}historyBox.classList.remove("hidden");historyButton.textContent="Masquer l'historique";historyBox.textContent="Chargement...";try{const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");historyBox.replaceChildren();if(!(result.history||[]).length)addText(historyBox,"div","Aucune opération enregistrée.");else result.history.forEach(entry=>addText(historyBox,"div",(entry.action||"Opération")+" — "+formatDate(entry.createdAt),"history-entry"));}catch(e){historyBox.textContent=e.message||"Erreur de chargement."; }});
       body.append(historyButton,historyBox);card.append(head,body);group.appendChild(card);
@@ -826,7 +844,7 @@ function renderSubscriptions(){
     const phone=document.createElement("p");phone.className="customer-phone";phone.textContent="WhatsApp : "+(first.whatsapp||"Non renseigné");group.appendChild(phone);
     items.forEach(sub=>{
       const card=document.createElement("article");card.className="subscription-card customer-order-item";
-      const head=document.createElement("div");head.className="subscription-head";const identity=document.createElement("div");addText(identity,"h3",sub.serviceName+" — "+sub.duration);addText(identity,"p","Commande : "+String(sub.orderId||"").slice(0,8));head.appendChild(identity);addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
+      const head=document.createElement("div");head.className="subscription-head";const identity=document.createElement("div");addText(identity,"h3",sub.serviceName+" — "+sub.duration);addText(identity,"p","Commande : "+String(sub.orderId||"").slice(0,8));if(sub.isTest)addText(identity,"span","ABONNEMENT TEST","status status-wait");head.appendChild(identity);addText(head,"span",labels[sub.status]||sub.status,"status status-"+sub.status);
       const body=document.createElement("div");body.className="subscription-body";const grid=document.createElement("div");grid.className="subscription-grid";const days=daysLeft(sub.expirationDate);
       [["ACTIVATION",formatDate(sub.activationDate)],["EXPIRATION",formatDate(sub.expirationDate)],["PRIX",formatMoney(sub.price)]].forEach(([label,value])=>{const box=document.createElement("div");box.className="subscription-info";addText(box,"small",label);addText(box,"strong",value);grid.appendChild(box);});body.appendChild(grid);
       if(sub.stockProfileLabel){const stock=document.createElement("div");stock.className="subscription-details";addText(stock,"strong","Profil attribué : "+sub.stockProfileLabel);addText(stock,"p","Le profil est lié à cette fiche d'abonnement et à cette commande.");body.appendChild(stock);}
@@ -862,8 +880,8 @@ async function loadSubscriptions(){
 
 function renderCustomers(customers){
   const list=document.getElementById("customersList");list.replaceChildren();
-  document.getElementById("customersCount").textContent=customers.length;
-  document.getElementById("customerOrdersCount").textContent=customers.reduce((n,c)=>n+c.ordersCount,0);
+  document.getElementById("customersCount").textContent=customers.filter(c=>!c.isTest).length;
+  document.getElementById("customerOrdersCount").textContent=customers.reduce((n,c)=>n+(c.realOrdersCount||0),0);
   document.getElementById("customersPaidTotal").textContent=formatMoney(customers.reduce((n,c)=>n+c.paidTotal,0));
   if(!customers.length){addText(list,"div","Aucun client enregistré pour le moment.","empty");return;}
   customers.forEach(c=>{
@@ -884,8 +902,25 @@ function renderCustomers(customers){
       customerSubs.forEach(sub=>{const row=document.createElement("p");row.textContent=sub.serviceName+" — "+sub.duration+" · "+(sub.status==="expired"?"Expiré":sub.status==="expiring"?"Bientôt expiré":"Actif")+" · Jusqu'au "+formatDate(sub.expirationDate)+(sub.stockProfileLabel?" · "+sub.stockProfileLabel:"");history.append(row);});
       body.append(history);
     }else addText(body,"p","Aucun abonnement activé pour ce client.");
+    const accountRow=document.createElement("div");accountRow.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px";
+    addText(accountRow,"span",c.hasClientAccount?(c.isTest?"Compte de test":"Compte client actif"):"Aucun compte client créé","status "+(c.isTest?"status-wait":c.hasClientAccount?"status-good":"status-neutral"));
+    if(currentAdmin.role==="owner"&&c.hasClientAccount){const testButton=document.createElement("button");testButton.type="button";testButton.className="secondary";testButton.textContent=c.isTest?"Désactiver le mode test":"Activer le mode test";testButton.addEventListener("click",()=>setCustomerTestMode(c.id,!c.isTest,testButton));accountRow.appendChild(testButton);}
+    else if(currentAdmin.role==="owner"&&!c.hasClientAccount){const approveButton=document.createElement("button");approveButton.type="button";approveButton.className="secondary";approveButton.textContent="Autoriser le compte client";approveButton.addEventListener("click",()=>approveCustomerRegistration(c.id,approveButton));accountRow.appendChild(approveButton);}
+    body.append(accountRow);
     card.append(head,body);list.appendChild(card);
   });
+}
+async function approveCustomerRegistration(customerId,button){
+  if(!confirm("As-tu vérifié que ce numéro WhatsApp appartient bien à ce client ? Cette autorisation permettra de créer son compte et de retrouver son ancien historique."))return;
+  button.disabled=true;
+  try{const response=await fetch("/api/admin/customers/approve-registration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerId})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Autorisation impossible.");document.getElementById("customersError").textContent=data.message;button.textContent="Compte autorisé";}
+  catch(error){document.getElementById("customersError").textContent=error.message;button.disabled=false;}
+}
+async function setCustomerTestMode(customerId,enabled,button){
+  if(!confirm(enabled?"Activer le mode test pour ce compte ? Ses futures commandes seront exclues du chiffre d'affaires.":"Désactiver le mode test pour ce compte ?"))return;
+  button.disabled=true;
+  try{const response=await fetch("/api/admin/customers/test-mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerId,enabled})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Modification impossible.");await loadCustomers();}
+  catch(error){document.getElementById("customersError").textContent=error.message;button.disabled=false;}
 }
 async function loadCustomers(){
   const error=document.getElementById("customersError");error.textContent="";
@@ -899,10 +934,40 @@ async function loadCustomers(){
     renderCustomers(data.customers||[]);
   }catch(e){error.textContent=e.message||"Erreur de chargement.";}
 }
+function renderAnalytics(data){
+  const s=data.summary||{},host=document.getElementById("analyticsStats");host.replaceChildren();
+  const cards=[
+    ["VISITEURS UNIQUES ESTIMÉS",Number(s.visitors||0).toLocaleString("fr-FR")],
+    ["VISITES (SESSIONS)",Number(s.visits||0).toLocaleString("fr-FR")],
+    ["COMPTES CLIENTS",Number(s.registrations||0).toLocaleString("fr-FR")],
+    ["ACHETEURS",Number(s.buyers||0).toLocaleString("fr-FR")],
+    ["COMMANDES RÉELLES",Number(s.orders||0).toLocaleString("fr-FR")],
+    ["CHIFFRE D'AFFAIRES",formatMoney(s.revenue)],
+    ["CLIENTS RÉCURRENTS",Number(s.repeatBuyers||0).toLocaleString("fr-FR")],
+    ["RENOUVELLEMENTS",Number(s.renewals||0).toLocaleString("fr-FR")],
+    ["PANIER MOYEN",formatMoney(s.averageBasket)],
+    ["ABONNEMENTS ACTIFS",Number(s.activeSubscriptions||0).toLocaleString("fr-FR")],
+    ["CONVERSION VISITEUR → ACHETEUR",Number(s.conversion||0).toLocaleString("fr-FR")+" %"]
+  ];
+  cards.forEach(([label,value])=>{const card=document.createElement("div");card.className="finance-stat";addText(card,"small",label);addText(card,"strong",value);host.append(card);});
+  const months=document.getElementById("analyticsMonths");months.replaceChildren();
+  const audience=new Map((data.monthlyAudience||[]).map(x=>[x.month,{visits:Number(x.visits||0),visitors:Number(x.visitors||0)}]));
+  const regs=new Map((data.monthlyRegistrations||[]).map(x=>[x.month,Number(x.total||0)]));
+  const sales=new Map((data.monthlySales||[]).map(x=>[x.month,{count:Number(x.payments||0),revenue:Number(x.revenue||0)}]));
+  const keys=[...new Set([...audience.keys(),...regs.keys(),...sales.keys()])].sort().reverse();
+  if(!keys.length){addText(months,"div","Les données mensuelles apparaîtront au fur et à mesure de l'activité.","empty");return;}
+  keys.forEach(month=>{const row=document.createElement("div");row.className="finance-entry";const info=document.createElement("div");addText(info,"strong",month);const sale=sales.get(month)||{count:0,revenue:0},visit=audience.get(month)||{visits:0,visitors:0};addText(info,"small",visit.visitors+" visiteur(s) estimé(s) · "+visit.visits+" session(s) · "+(regs.get(month)||0)+" inscription(s) · "+sale.count+" paiement(s) confirmé(s)");addText(row,"strong",formatMoney(sale.revenue),"total-value");row.prepend(info);months.append(row);});
+}
+async function loadAnalytics(){
+  const error=document.getElementById("analyticsError");error.textContent="";
+  try{const response=await fetch("/api/admin/analytics");if(response.status===401){showLogin();return;}const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"Chargement des statistiques impossible.");renderAnalytics(data);}
+  catch(e){error.textContent=e.message||"Erreur de chargement des statistiques.";}
+}
 function renderPayments(payments){
   const list=document.getElementById("paymentsList");list.replaceChildren();
-  document.getElementById("paymentsCount").textContent=payments.length;
-  document.getElementById("paymentsTotal").textContent=formatMoney(payments.reduce((n,p)=>n+p.amount,0));
+  const businessPayments=payments.filter(p=>!p.isTest);
+  document.getElementById("paymentsCount").textContent=businessPayments.length;
+  document.getElementById("paymentsTotal").textContent=formatMoney(businessPayments.reduce((n,p)=>n+p.amount,0));
   if(!payments.length){addText(list,"div","Aucun paiement confirmé pour le moment.","empty");return;}
   payments.forEach(p=>{
     const card=document.createElement("article");card.className="subscription-card";
@@ -911,7 +976,7 @@ function renderPayments(payments){
     addText(identity,"p","WhatsApp : "+(p.whatsapp||"Non renseigné"));head.appendChild(identity);
     addText(head,"strong",formatMoney(p.amount),"total-value");
     const body=document.createElement("div");body.className="subscription-body";
-    addText(body,"p","Commande : "+p.orderId);addText(body,"p","Mode : "+p.method);addText(body,"p","Date : "+formatDate(p.paidAt));
+    addText(body,"p","Commande : "+p.orderId);addText(body,"p","Mode : "+p.method);addText(body,"p","Date : "+formatDate(p.paidAt));if(p.isTest)addText(body,"span","PAIEMENT DE TEST","status status-wait");
     card.append(head,body);list.appendChild(card);
   });
 }
@@ -1144,7 +1209,7 @@ async function deleteStockAccount(accountId){if(!window.confirm("Supprimer ce co
 async function createStockAccount(event){event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());if(await stockAction({action:"create_account",...values},"Compte source et profils enregistrés."))form.reset();}finally{button.disabled=false;}}
 
 function showSection(name){
-  const sections=["orders","pending","subscriptions","stock","finance","customers","payments","prices","settings","team","restore","information"];
+  const sections=["orders","pending","subscriptions","stock","finance","customers","analytics","payments","prices","settings","team","restore","information"];
   if(name==="restore"&&currentAdmin.role!=="owner"){showSection("home");return;}
   document.getElementById("homeSection").classList.toggle("hidden",name!=="home");
   sections.forEach(section=>{
@@ -1157,6 +1222,7 @@ function showSection(name){
   if(name==="stock")loadStock();
   if(name==="finance")loadFinance();
   if(name==="customers")loadCustomers();
+  if(name==="analytics")loadAnalytics();
   if(name==="payments")loadPayments();
   if(name==="prices")loadPrices();
   if(name==="settings")loadSettings();
@@ -1176,6 +1242,7 @@ document.getElementById("refreshPricesBtn").addEventListener("click",loadPrices)
 document.getElementById("savePricesBtn").addEventListener("click",savePrices);
 document.getElementById("createOfferBtn").addEventListener("click",createOffer);
 document.getElementById("refreshCustomersBtn").addEventListener("click",loadCustomers);
+document.getElementById("refreshAnalyticsBtn").addEventListener("click",loadAnalytics);
 document.getElementById("refreshPaymentsBtn").addEventListener("click",loadPayments);
 document.getElementById("refreshFinanceBtn").addEventListener("click",loadFinance);
 document.getElementById("supplierForm").addEventListener("submit",event=>{event.preventDefault();saveFinance(event.currentTarget,"supplier");});
