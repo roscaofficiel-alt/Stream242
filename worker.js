@@ -1022,7 +1022,8 @@ export default {
             items_json,
             total_xaf,
             payment_status,
-            activation_status
+            activation_status,
+            is_test
           FROM orders
           WHERE id = ?
         `).bind(orderId).first();
@@ -1032,6 +1033,7 @@ export default {
         }
 
         if(action==="select_profile"){
+          if(Number(order.is_test||0)===1)return json({error:"Une commande de test ne réserve jamais de profil réel."},409);
           let items=[];try{items=JSON.parse(order.items_json||"[]");}catch{}
           const itemIndex=Number(body.itemIndex),profileId=String(body.stockProfileId||"").trim();
           if(!Number.isInteger(itemIndex)||itemIndex<0||itemIndex>=items.length)return json({error:"Abonnement introuvable dans cette commande."},400);
@@ -1093,24 +1095,26 @@ export default {
           const activationDate=currentSqlDate(); let subscription;
           try { subscription=makeSubscription(order,item,activationDate,crypto.randomUUID()); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
-          const stockProfileId=String(body.stockProfileId||item.stockProfileId||"").trim();
+          const testOrder=Number(order.is_test||0)===1;
+          const stockProfileId=testOrder?"":String(body.stockProfileId||item.stockProfileId||"").trim();
           let reservedProfile=null;
-          await ensureStockTables(env);
-          const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
-          if(Number(serviceStock?.total||0)>0&&!stockProfileId)return json({error:"Choisis un profil disponible dans le stock avant d'activer cet abonnement."},409);
-          if(stockProfileId){
+          if(!testOrder){
             await ensureStockTables(env);
-            const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
-            if(!profile||profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
-            const rentalStart=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
-            const rentalEnd=subscription.expirationDate.slice(0,10);
-            const reserved=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind((order.first_name+" "+order.last_name).trim(),order.whatsapp,rentalStart,rentalEnd,stockProfileId).run();
-            if(!reserved.meta?.changes)return json({error:"Ce profil vient d'être attribué ou n'est plus disponible. Actualise le stock."},409);
-            reservedProfile={id:stockProfileId,label:profile.profile_label};
-            item.stockProfileId=stockProfileId;
-            item.stockProfileLabel=profile.profile_label;
-            subscription.stockProfileId=stockProfileId;
-            subscription.stockProfileLabel=profile.profile_label;
+            const serviceStock=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();
+            if(Number(serviceStock?.total||0)>0&&!stockProfileId)return json({error:"Choisis un profil disponible dans le stock avant d'activer cet abonnement."},409);
+            if(stockProfileId){
+              const profile=await env.DB.prepare("SELECT p.id,p.profile_label,a.service_id FROM stock_profiles p JOIN stock_accounts a ON a.id=p.account_id WHERE p.id=?").bind(stockProfileId).first();
+              if(!profile||profile.service_id!==String(item.id||""))return json({error:"Le profil choisi ne correspond pas au service commandé."},400);
+              const rentalStart=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Brazzaville"});
+              const rentalEnd=subscription.expirationDate.slice(0,10);
+              const reserved=await env.DB.prepare("UPDATE stock_profiles SET status='rented',customer_name=?,customer_whatsapp=?,rental_start=?,rental_end=?,assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='available'").bind((order.first_name+" "+order.last_name).trim(),order.whatsapp,rentalStart,rentalEnd,stockProfileId).run();
+              if(!reserved.meta?.changes)return json({error:"Ce profil vient d'être attribué ou n'est plus disponible. Actualise le stock."},409);
+              reservedProfile={id:stockProfileId,label:profile.profile_label};
+              item.stockProfileId=stockProfileId;
+              item.stockProfileLabel=profile.profile_label;
+              subscription.stockProfileId=stockProfileId;
+              subscription.stockProfileLabel=profile.profile_label;
+            }
           }
           item.activationStatus="activated"; item.activatedAt=activationDate;
           const allActivated=items.every(entry=>entry.activationStatus==="activated");
@@ -1131,8 +1135,11 @@ export default {
           if (order.activation_status === "activated") return json({error:"Cette commande est déjà activée."},409);
           let items=[]; try { items=JSON.parse(order.items_json||"[]"); } catch {}
           if (!Array.isArray(items)||!items.length) return json({error:"Cette commande ne contient aucun abonnement."},400);
-          await ensureStockTables(env);
-          for(const item of items){if(item.activationStatus==="activated")continue;const managed=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();if(Number(managed?.total||0)>0)return json({error:"Active les abonnements individuellement pour choisir un profil de stock."},409);}
+          const testOrder=Number(order.is_test||0)===1;
+          if(!testOrder){
+            await ensureStockTables(env);
+            for(const item of items){if(item.activationStatus==="activated")continue;const managed=await env.DB.prepare("SELECT COUNT(*) AS total FROM stock_accounts WHERE service_id=?").bind(String(item.id||"")).first();if(Number(managed?.total||0)>0)return json({error:"Active les abonnements individuellement pour choisir un profil de stock."},409);}
+          }
           const activationDate=currentSqlDate(),subscriptions=[];
           try { items.forEach(item=>{if(item.activationStatus==="activated")return;subscriptions.push(makeSubscription(order,item,activationDate,crypto.randomUUID()));item.activationStatus="activated";item.activatedAt=activationDate;}); }
           catch(error){return json({error:error.message||"Durée d'abonnement invalide."},400);}
