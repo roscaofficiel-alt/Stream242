@@ -711,8 +711,14 @@ export default {
       try{
         const body=await request.json(),oldPin=String(body.oldPin||""),newPin=String(body.newPin||"");
         if(!/^\d{6}$/.test(oldPin)||!/^\d{6}$/.test(newPin))return json({error:"Les PIN doivent contenir exactement 6 chiffres."},400);
-        const row=await env.DB.prepare("SELECT pin_hash,pin_salt,session_version FROM client_auth WHERE customer_id=?").bind(client.id).first();
-        if(!row||!await sameSecret(await hashClientPin(oldPin,row.pin_salt),row.pin_hash))return json({error:"L'ancien PIN est incorrect."},401);
+        const row=await env.DB.prepare("SELECT pin_hash,pin_salt,session_version,failed_attempts,locked_until FROM client_auth WHERE customer_id=?").bind(client.id).first();
+        if(!row)return json({error:"Compte client introuvable."},404);
+        if(Number(row.locked_until||0)>Date.now())return json({error:"Trop de tentatives. Réessayez dans quelques minutes."},429);
+        if(!await sameSecret(await hashClientPin(oldPin,row.pin_salt),row.pin_hash)){
+          const attempts=Number(row.failed_attempts||0)+1,lockedUntil=attempts>=5?Date.now()+15*60*1000:0;
+          await env.DB.prepare("UPDATE client_auth SET failed_attempts=?,locked_until=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(lockedUntil?0:attempts,lockedUntil,client.id).run();
+          return json({error:lockedUntil?"Trop de tentatives. Votre accès est temporairement bloqué.":"L'ancien PIN est incorrect."},lockedUntil?429:401);
+        }
         const salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),hash=await hashClientPin(newPin,salt),version=Number(row.session_version||1)+1;
         await env.DB.prepare("UPDATE client_auth SET pin_hash=?,pin_salt=?,session_version=?,failed_attempts=0,locked_until=0,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(hash,salt,version,client.id).run();
         const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",client.id,version);
