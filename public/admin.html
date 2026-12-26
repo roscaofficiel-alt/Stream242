@@ -671,9 +671,10 @@ function renderOrders(orders,target=ordersList){
         addText(detail,"small",formatMoney(item.price||0)+" · "+(item.activationStatus==="activated"?"Activé":"En attente d'activation"));
         let profileSelect=null;
         const serviceId=String(item.id||"");
-        const managed=orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
+        const managed=!order.isTest&&orderStockServices.some(x=>x.serviceId===serviceId&&x.accountsCount>0);
         const available=orderStockProfiles.filter(p=>p.serviceId===serviceId&&!(order.items||[]).some((other,otherIndex)=>otherIndex!==index&&other.stockProfileId===p.id));
-        if(item.activationStatus==="activated"&&item.stockProfileLabel){
+        if(order.isTest){addText(detail,"small","Commande de test : aucun profil réel ne sera réservé.");}
+        else if(item.activationStatus==="activated"&&item.stockProfileLabel){
           addText(detail,"small","Profil attribué : "+item.stockProfileLabel);
         }else if(managed){
           profileSelect=document.createElement("select");profileSelect.className="order-stock-select";profileSelect.disabled=item.activationStatus==="activated";
@@ -696,7 +697,7 @@ function renderOrders(orders,target=ordersList){
       const actBox=document.createElement("div");actBox.className="track-box "+(done===(order.items||[]).length&&done>0?"paid":"waiting");addText(actBox,"small","ABONNEMENTS ACTIVÉS");addText(actBox,"strong",done+" / "+(order.items||[]).length);
       tracking.append(payBox,actBox);body.appendChild(tracking);
       const actions=document.createElement("div");actions.className="actions";const pay=document.createElement("button");pay.textContent=order.paymentStatus==="confirmed"?"Paiement confirmé":"Confirmer le paiement";pay.disabled=order.paymentStatus==="confirmed";pay.addEventListener("click",()=>updateOrder(order.id,"confirm_payment",pay));actions.appendChild(pay);body.appendChild(actions);
-      if(order.paymentStatus!=="confirmed")addText(body,"div","Confirme le paiement après avoir vérifié la réception des fonds. L'activation individuelle sera ensuite disponible.","help-text");
+      if(order.paymentStatus!=="confirmed")addText(body,"div",order.isTest?"Commande de test : tu peux confirmer sans encaissement. Aucun chiffre d'affaires ne sera comptabilisé.":"Confirme le paiement après avoir vérifié la réception des fonds. L'activation individuelle sera ensuite disponible.","help-text");
       const historyButton=document.createElement("button");historyButton.className="history-btn";historyButton.textContent="Voir l'historique";const historyBox=document.createElement("div");historyBox.className="history hidden";
       historyButton.addEventListener("click",async()=>{if(!historyBox.classList.contains("hidden")){historyBox.classList.add("hidden");historyButton.textContent="Voir l'historique";return;}historyBox.classList.remove("hidden");historyButton.textContent="Masquer l'historique";historyBox.textContent="Chargement...";try{const response=await fetch("/api/admin/orders/history?orderId="+encodeURIComponent(order.id));const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Historique indisponible.");historyBox.replaceChildren();if(!(result.history||[]).length)addText(historyBox,"div","Aucune opération enregistrée.");else result.history.forEach(entry=>addText(historyBox,"div",(entry.action||"Opération")+" — "+formatDate(entry.createdAt),"history-entry"));}catch(e){historyBox.textContent=e.message||"Erreur de chargement."; }});
       body.append(historyButton,historyBox);card.append(head,body);group.appendChild(card);
