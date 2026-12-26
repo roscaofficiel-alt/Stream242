@@ -391,7 +391,7 @@ async function createClientSession(secret,customerId,sessionVersion) {
 }
 async function getClientSession(request,env) {
   try {
-    const secret=env.ADMIN_SESSION_SECRET||"",cookie=request.headers.get("Cookie")||"",match=cookie.match(/(?:^|;\\s*)stream242_client=([^;]+)/);
+    const secret=env.ADMIN_SESSION_SECRET||"",cookie=request.headers.get("Cookie")||"",match=cookie.match(/(?:^|;\s*)stream242_client=([^;]+)/);
     if(!secret||!match)return null;
     const parts=match[1].split(".");if(parts.length!==2)return null;
     const key=await getSigningKey(secret),valid=await crypto.subtle.verify("HMAC",key,base64urlDecode(parts[1]),new TextEncoder().encode(parts[0]));
@@ -624,7 +624,7 @@ export default {
     if (url.pathname === "/api/client/register" && request.method === "POST") {
       try {
         const body=await request.json(),firstName=String(body.firstName||"").trim().toUpperCase(),lastName=String(body.lastName||"").trim().toUpperCase(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
-        if(!firstName||!lastName||whatsapp.length<8||whatsapp.length>15||!/^\\d{6}$/.test(pin))return json({error:"Renseignez vos nom, prénom, numéro WhatsApp et un PIN de 6 chiffres."},400);
+        if(!firstName||!lastName||whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Renseignez vos nom, prénom, numéro WhatsApp et un PIN de 6 chiffres."},400);
         await ensureOrdersTable(env);await ensureClientAuthTables(env);
         const existing=await env.DB.prepare("SELECT id FROM customers WHERE whatsapp=?").bind(whatsapp).first();
         if(existing)return json({error:"Ce numéro est déjà associé à un dossier client. Contactez STREAM242 pour sécuriser la création de votre accès."},409);
@@ -638,7 +638,7 @@ export default {
     if (url.pathname === "/api/client/login" && request.method === "POST") {
       try {
         const body=await request.json(),whatsapp=String(body.whatsapp||"").replace(/[^0-9]/g,""),pin=String(body.pin||"");
-        if(whatsapp.length<8||whatsapp.length>15||!/^\\d{6}$/.test(pin))return json({error:"Numéro WhatsApp ou PIN invalide."},400);
+        if(whatsapp.length<8||whatsapp.length>15||!/^\d{6}$/.test(pin))return json({error:"Numéro WhatsApp ou PIN invalide."},400);
         await ensureClientAuthTables(env);
         const row=await env.DB.prepare(`SELECT c.id,c.first_name,c.last_name,c.whatsapp,a.pin_hash,a.pin_salt,a.failed_attempts,a.locked_until,a.session_version FROM customers c JOIN client_auth a ON a.customer_id=c.id WHERE c.whatsapp=?`).bind(whatsapp).first();
         if(!row)return json({error:"Numéro WhatsApp ou PIN incorrect."},401);
@@ -675,7 +675,7 @@ export default {
       const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour continuer."},401);
       try{
         const body=await request.json(),oldPin=String(body.oldPin||""),newPin=String(body.newPin||"");
-        if(!/^\\d{6}$/.test(oldPin)||!/^\\d{6}$/.test(newPin))return json({error:"Les PIN doivent contenir exactement 6 chiffres."},400);
+        if(!/^\d{6}$/.test(oldPin)||!/^\d{6}$/.test(newPin))return json({error:"Les PIN doivent contenir exactement 6 chiffres."},400);
         const row=await env.DB.prepare("SELECT pin_hash,pin_salt,session_version FROM client_auth WHERE customer_id=?").bind(client.id).first();
         if(!row||!await sameSecret(await hashClientPin(oldPin,row.pin_salt),row.pin_hash))return json({error:"L'ancien PIN est incorrect."},401);
         const salt=base64urlEncode(crypto.getRandomValues(new Uint8Array(16))),hash=await hashClientPin(newPin,salt),version=Number(row.session_version||1)+1;
