@@ -98,6 +98,19 @@ Avant chaque évolution :
 6. Préserver le design noir/rouge validé.
 7. Ne déployer en production qu'après validation du propriétaire.
 
-## 8. Confidentialité du dépôt
+## 8. Intégration future des paiements Mobile Money
+
+Pour ajouter MTN Mobile Money, Airtel Money ou Orange Money :
+1. Ouvrir un compte marchand auprès du prestataire et vérifier les frais, pays et API disponibles.
+2. Ajouter les identifiants API uniquement dans les secrets Cloudflare du Worker ; jamais dans GitHub, le HTML ou la base de données.
+3. Faire créer la transaction par le Worker après confirmation du panier.
+4. Vérifier côté serveur la signature et le statut réel de la notification du prestataire ; ne jamais faire confiance à une simple page de retour navigateur.
+5. Traiter chaque référence de transaction une seule fois pour éviter les doubles confirmations.
+6. Confirmer la commande et autoriser l'activation/stock uniquement après une confirmation vérifiée.
+7. Conserver le parcours de validation manuelle comme solution de secours.
+
+Le numéro WhatsApp Business doit rester lu depuis le paramètre central `whatsapp_business` ; aucun numéro différent ne doit être codé en dur dans les pages.
+
+## 9. Confidentialité du dépôt
 
 Le dépôt GitHub est actuellement public. Après validation complète de l'application, passer le dépôt en privé dans les paramètres GitHub. Ce changement de visibilité ne supprime pas le code et ne change pas à lui seul le fonctionnement du Worker Cloudflare. Vérifier toutefois que les éventuelles intégrations de déploiement conservent leurs autorisations après le changement.
