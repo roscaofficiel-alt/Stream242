@@ -624,8 +624,9 @@ export default {
       try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
       catch { return json({ error:"Paramètres indisponibles." },500); }
     }
-    // Catalogue public : seuls les services activés et les tarifs réellement disponibles sont exposés
+    // Catalogue réservé aux clients connectés : aucune formule ni aucun tarif avant authentification
     if (url.pathname === "/api/offers" && request.method === "GET") {
+      if (!(await getClientSession(request,env))) return json({error:"Inscrivez-vous ou connectez-vous pour consulter le catalogue."},401);
       try {
         await ensureOffersTable(env);
         await ensureServiceVisibilityTable(env);
@@ -635,8 +636,9 @@ export default {
         return json({success:true,offers:Array.from(map.values())});
       } catch { return json({error:"Impossible de charger les formules."},500); }
     }
-    // Tarifs historiques conservés pour compatibilité
+    // Tarifs historiques également protégés pour éviter tout accès public au catalogue
     if (url.pathname === "/api/prices" && request.method === "GET") {
+      if (!(await getClientSession(request,env))) return json({error:"Inscrivez-vous ou connectez-vous pour consulter le catalogue."},401);
       try { await ensurePricesTable(env); const result=await env.DB.prepare("SELECT service_id,duration,price_xaf FROM subscription_prices ORDER BY service_id,duration").all(); return json({success:true,prices:(result.results||[]).map(row=>({serviceId:row.service_id,duration:row.duration,price:Number(row.price_xaf||0)}))}); }
       catch { return json({error:"Impossible de récupérer les tarifs."},500); }
     }
