@@ -738,7 +738,7 @@ export default {
         if (!permissions.length) return json({error:"Sélectionne au moins un droit."},400);
         await env.DB.prepare("UPDATE admin_users SET permissions_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(permissions),id).run();
         return json({success:true,message:"Permissions mises à jour."});
-      } catch(error) { if(String(error?.message||"").includes("UNIQUE")) return json({error:"Cet identifiant est déjà utilisé."},409); return json({error:"Gestion des administrateurs indisponible."},500); }
+      } catch(error) { const detail=String(error?.message||error||"Erreur inconnue").slice(0,240); console.error("STREAM242 admin team error:",detail); if(detail.includes("UNIQUE")) return json({error:"Cet identifiant est déjà utilisé."},409); return json({error:"Gestion des administrateurs indisponible : "+detail},500); }
     }
 
     // Vérification de session
