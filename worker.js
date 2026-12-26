@@ -12,6 +12,7 @@ async function ensureOrdersTable(env) {
       payment_status TEXT DEFAULT 'pending',
       activation_status TEXT DEFAULT 'pending',
       is_test INTEGER NOT NULL DEFAULT 0,
+      is_renewal INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
@@ -28,6 +29,7 @@ async function ensureOrdersTable(env) {
     ).run();
   } catch {}
   try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN is_renewal INTEGER NOT NULL DEFAULT 0").run(); } catch {}
 
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS order_history (
@@ -747,8 +749,8 @@ export default {
         if(!offer)return json({error:"Cette formule n'est plus disponible au même tarif. Contactez notre assistance."},409);
         const id=crypto.randomUUID(),price=Number(offer.price_xaf||0);
         const item={id:offer.service_id,offerId:offer.id,name:offer.name,description:offer.description||"",duration:subscription.duration,price};
-        await env.DB.prepare(`INSERT INTO orders (id,customer_id,first_name,last_name,whatsapp,items_json,total_xaf,is_test)
-          VALUES (?,?,?,?,?,?,?,?)`).bind(id,client.id,client.firstName,client.lastName,client.whatsapp,JSON.stringify([item]),price,client.isTest?1:0).run();
+        await env.DB.prepare(`INSERT INTO orders (id,customer_id,first_name,last_name,whatsapp,items_json,total_xaf,is_test,is_renewal)
+          VALUES (?,?,?,?,?,?,?,?,1)`).bind(id,client.id,client.firstName,client.lastName,client.whatsapp,JSON.stringify([item]),price,client.isTest?1:0).run();
         return json({success:true,orderId:id,total:price,items:[item],message:"Votre demande de renouvellement a été enregistrée."},201);
       }catch{return json({error:"Impossible d'enregistrer le renouvellement."},500);}
     }
@@ -1023,7 +1025,8 @@ export default {
             total_xaf,
             payment_status,
             activation_status,
-            is_test
+            is_test,
+            is_renewal
           FROM orders
           WHERE id = ?
         `).bind(orderId).first();
@@ -1452,6 +1455,7 @@ total: subscriptions.length,
             paymentStatus: row.payment_status,
             activationStatus: row.activation_status,
             isTest: Number(row.is_test||0)===1,
+            isRenewal: Number(row.is_renewal||0)===1,
             createdAt: row.created_at
           };
         });
@@ -1511,7 +1515,7 @@ total: subscriptions.length,
       if(!(await requireAdmin(request,env)))return json({error:"Accès non autorisé."},401);
       try{
         await ensureOrdersTable(env);await ensureAnalyticsTables(env);await ensureClientAuthTables(env);
-        const [audience,registrations,buyers,orders,revenue,repeatBuyers,activeSubs,monthlyAudience,monthlyRegistrations,monthlySales]=await Promise.all([
+        const [audience,registrations,buyers,orders,revenue,repeatBuyers,activeSubs,renewals,averageBasket,monthlyAudience,monthlyRegistrations,monthlySales]=await Promise.all([
           env.DB.prepare("SELECT COUNT(*) AS visits,COUNT(DISTINCT visitor_id) AS visitors FROM site_visits").first(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM client_registration_events").first(),
           env.DB.prepare("SELECT COUNT(DISTINCT customer_id) AS total FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0").first(),
@@ -1519,12 +1523,14 @@ total: subscriptions.length,
           env.DB.prepare("SELECT COALESCE(SUM(p.amount_xaf),0) AS total FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0").first(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM (SELECT customer_id FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0 GROUP BY customer_id HAVING COUNT(*)>=2)").first(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM subscriptions s JOIN orders o ON o.id=s.order_id WHERE COALESCE(o.is_test,0)=0 AND date(s.expiration_date)>=date('now')").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM orders WHERE COALESCE(is_test,0)=0 AND COALESCE(is_renewal,0)=1").first(),
+          env.DB.prepare("SELECT COALESCE(AVG(total_xaf),0) AS total FROM orders WHERE payment_status='confirmed' AND COALESCE(is_test,0)=0").first(),
           env.DB.prepare("SELECT substr(visited_at,1,7) AS month,COUNT(*) AS visits,COUNT(DISTINCT visitor_id) AS visitors FROM site_visits GROUP BY substr(visited_at,1,7) ORDER BY month DESC LIMIT 12").all(),
           env.DB.prepare("SELECT substr(registered_at,1,7) AS month,COUNT(*) AS total FROM client_registration_events GROUP BY substr(registered_at,1,7) ORDER BY month DESC LIMIT 12").all(),
           env.DB.prepare("SELECT substr(p.paid_at,1,7) AS month,COUNT(*) AS payments,COALESCE(SUM(p.amount_xaf),0) AS revenue FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.status='confirmed' AND COALESCE(o.is_test,0)=0 GROUP BY substr(p.paid_at,1,7) ORDER BY month DESC LIMIT 12").all()
         ]);
         const visitors=Number(audience?.visitors||0),buyersCount=Number(buyers?.total||0);
-        return json({success:true,summary:{visits:Number(audience?.visits||0),visitors,registrations:Number(registrations?.total||0),buyers:buyersCount,orders:Number(orders?.total||0),revenue:Number(revenue?.total||0),repeatBuyers:Number(repeatBuyers?.total||0),activeSubscriptions:Number(activeSubs?.total||0),conversion:visitors?Number((buyersCount/visitors*100).toFixed(1)):0},monthlyAudience:monthlyAudience.results||[],monthlyRegistrations:monthlyRegistrations.results||[],monthlySales:monthlySales.results||[]});
+        return json({success:true,summary:{visits:Number(audience?.visits||0),visitors,registrations:Number(registrations?.total||0),buyers:buyersCount,orders:Number(orders?.total||0),revenue:Number(revenue?.total||0),repeatBuyers:Number(repeatBuyers?.total||0),activeSubscriptions:Number(activeSubs?.total||0),renewals:Number(renewals?.total||0),averageBasket:Number(averageBasket?.total||0),conversion:visitors?Number((buyersCount/visitors*100).toFixed(1)):0},monthlyAudience:monthlyAudience.results||[],monthlyRegistrations:monthlyRegistrations.results||[],monthlySales:monthlySales.results||[]});
       }catch{return json({error:"Impossible de charger les statistiques."},500);}
     }
 
