@@ -92,7 +92,7 @@ body.booting>header,body.booting>.hero,body.booting>main,body.booting>footer,bod
 .intro-splash.text-welcome .intro-logo{display:none!important;opacity:0!important;visibility:hidden!important}
 .intro-logo{font-size:clamp(38px,10vw,68px);font-weight:950;letter-spacing:-3px;color:#fff;text-align:center;white-space:nowrap;text-shadow:0 0 28px #a51b24,0 8px 30px #000;transform-origin:center;will-change:transform,opacity;backface-visibility:hidden;transform:translate3d(0,0,0) scale(.7)}
 .intro-logo span{color:#ed1c2a;text-shadow:0 0 18px #ff1c43aa,0 0 55px #e51c3d66}
-.intro-splash.cinematic .intro-logo{animation:introCinematicZoom 6.8s cubic-bezier(.22,.72,.18,1) both}
+.intro-splash.cinematic .intro-logo{animation:introCinematicZoom 5.56s cubic-bezier(.22,.72,.18,1) both}
 .intro-caption{display:block;text-align:center;color:#e5cdd1;font-size:clamp(9px,2vw,11px);letter-spacing:5px;margin-top:16px;opacity:0;animation:introFade .8s 1.7s ease both}
 .intro-caption[hidden]{display:none}
 @keyframes introAmbient{to{transform:rotate(360deg) scale(1.04)}}
@@ -379,6 +379,7 @@ function showToast(message,type="success"){
 function playIntro(){
  return new Promise(resolve=>{
   try{
+   if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){resolve();return;}
    if(sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return;}
    sessionStorage.setItem("stream242_intro_seen_v2","1");
    const splash=document.getElementById("introSplash");
@@ -388,7 +389,7 @@ function playIntro(){
    setTimeout(()=>{
     splash.classList.remove("show","cinematic");
     setTimeout(()=>resolve(),440);
-   },6800);
+   },5560);
   }catch(e){resolve();}
  });
 }
