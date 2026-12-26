@@ -16,7 +16,7 @@ button:disabled{opacity:.6;cursor:wait}
 header{height:72px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #252525;background:#090909;position:sticky;top:0;z-index:5}
 .logo{font-size:25px;font-weight:900;letter-spacing:-1.5px}
 .logo span{color:var(--red)}
-.cart-button{background:#171717;border:1px solid #333;color:white;border-radius:9px;padding:11px 15px;font-weight:bold}
+.header-actions{display:flex;align-items:center;gap:9px;position:relative}.menu-button{width:42px;height:42px;background:#171717;border:1px solid #333;color:white;border-radius:9px;font-size:22px}.client-menu{display:none;position:absolute;right:0;top:50px;width:205px;padding:7px;background:#171717;border:1px solid #393939;border-radius:10px;z-index:15;box-shadow:0 15px 35px #000}.client-menu.show{display:block}.client-menu a{display:block;padding:12px;color:#fff;text-decoration:none;font-size:13px;border-radius:7px}.client-menu a:hover{background:#321316}.cart-button{background:#171717;border:1px solid #333;color:white;border-radius:9px;padding:11px 15px;font-weight:bold}
 .cart-count{background:var(--red);border-radius:20px;padding:3px 7px;margin-left:5px;font-size:12px}
 .hero{padding:65px 6% 48px;background:radial-gradient(ellipse at 80% 30%,#451014 0%,#18090a 30%,#080808 70%)}
 .eyebrow{color:#ff555b;text-transform:uppercase;font-size:11px;font-weight:bold;letter-spacing:3px}
@@ -88,7 +88,7 @@ footer strong{color:white}
 <body>
 <header>
  <div class="logo">STREAM<span>242</span></div>
- <button class="cart-button" onclick="openCart()">Panier <span class="cart-count" id="cartCount">0</span></button>
+ <div class="header-actions"><button class="menu-button" aria-label="Menu client" onclick="toggleClientMenu()">☰</button><nav class="client-menu" id="clientMenu"><a href="client.html">Mon espace client / Connexion</a></nav><button class="cart-button" onclick="openCart()">Panier <span class="cart-count" id="cartCount">0</span></button></div>
 </header>
 
 <section class="hero">
@@ -127,23 +127,12 @@ footer strong{color:white}
 <div class="overlay" id="checkoutOverlay" onclick="outsideClose(event,'checkoutOverlay')">
  <div class="modal">
   <div class="modal-head"><h2>Finaliser ma commande</h2><button class="close" onclick="closeModal('checkoutOverlay')">×</button></div>
-  <p class="modal-desc">Vérifiez vos abonnements et renseignez vos coordonnées.</p>
+  <p class="modal-desc">Vérifiez votre commande. Vos coordonnées sont récupérées depuis votre compte STREAM242.</p>
+  <div class="order-summary" id="checkoutIdentity"></div>
   <div class="order-summary" id="checkoutSummary"></div>
   <form id="checkoutForm">
-   <div class="field">
-    <label for="firstName">Prénom</label>
-    <input id="firstName" name="firstName" placeholder="Votre prénom" autocomplete="given-name" required>
-   </div>
-   <div class="field">
-    <label for="lastName">Nom</label>
-    <input id="lastName" name="lastName" placeholder="Votre nom" autocomplete="family-name" required>
-   </div>
-   <div class="field">
-    <label for="phone">Numéro WhatsApp</label>
-    <input id="phone" name="phone" type="tel" placeholder="Ex. 06 000 00 00" autocomplete="tel" required>
-   </div>
    <div class="error-message" id="formError">Veuillez vérifier les informations saisies.</div>
-   <button class="primary" id="submitButton" type="submit">Valider mes informations</button>
+   <button class="primary" id="submitButton" type="submit">Confirmer ma commande</button>
   </form>
  </div>
 </div>
@@ -180,7 +169,7 @@ let cart=loadCart();
 let prices={};
 let offers=[];
 let selectedOffer=null;
-let whatsappBusiness="242067224345";
+let whatsappBusiness="242067224345";\nlet currentClient=null;
 
 function loadCart(){
  try{
@@ -254,18 +243,23 @@ function clearCart(){cart=[];saveCart();updateCount();renderCart();showToast("Pa
 function makeSummary(){
  return `<h3>Récapitulatif de vos abonnements</h3>`+cart.map(item=>{const service=services.find(s=>s.id===item.id);const offer=offers.find(o=>o.id===item.offerId);return `<div class="summary-line"><span>${service.name} — ${offer?.name||"Formule"} — ${item.duration}</span><strong>${money(offerPrice(offer,item.duration))}</strong></div>`;}).join("")+`<div class="summary-line"><strong>Total</strong><strong>${money(cartTotal())}</strong></div>`;
 }
-function openCheckout(){
+async function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide","warning");return;}
- document.getElementById("checkoutSummary").innerHTML=makeSummary();
- document.getElementById("formError").style.display="none";
- closeModal("cartOverlay");
- document.getElementById("checkoutOverlay").classList.add("show");
+ try{
+  const response=await fetch("/api/client/session");const data=await response.json();
+  if(!response.ok||!data.success||!data.client){location.href="client.html?return=checkout";return;}
+  currentClient=data.client;
+  document.getElementById("checkoutIdentity").innerHTML='<div class="summary-line"><span>Client</span><strong>'+escapeText(currentClient.firstName+" "+currentClient.lastName)+'</strong></div><div class="summary-line"><span>WhatsApp</span><strong>'+escapeText(currentClient.whatsapp)+'</strong></div>';
+  document.getElementById("checkoutSummary").innerHTML=makeSummary();
+  document.getElementById("formError").style.display="none";
+  closeModal("cartOverlay");document.getElementById("checkoutOverlay").classList.add("show");
+ }catch(e){location.href="client.html?return=checkout";}
 }
 document.getElementById("checkoutForm").addEventListener("submit",async function(event){
  event.preventDefault();
- const firstName=document.getElementById("firstName").value.trim();
- const lastName=document.getElementById("lastName").value.trim();
- const phone=document.getElementById("phone").value.trim();
+ const firstName=currentClient?.firstName||"";
+ const lastName=currentClient?.lastName||"";
+ const phone=currentClient?.whatsapp||"";
  const error=document.getElementById("formError");
  const submitButton=document.getElementById("submitButton");
  const submittedCart=cart.map(item=>({...item}));
@@ -290,7 +284,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
  try{
   const response=await fetch("/api/orders",{
    method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({firstName,lastName,whatsapp:phone,items:orderItems})
+   body:JSON.stringify({items:orderItems})
   });
   const raw=await response.text();
   let result={};
@@ -353,6 +347,8 @@ function showToast(message,type="success"){
  toast.textContent=message;toast.classList.remove("success","error","warning");toast.classList.add(type,"show");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show","success","error","warning"),3000);
 }
+function toggleClientMenu(){document.getElementById("clientMenu").classList.toggle("show")}
+document.addEventListener("click",event=>{if(!event.target.closest(".header-actions"))document.getElementById("clientMenu")?.classList.remove("show")});
 async function loadPublicSettings(){try{const response=await fetch("/api/public-settings");const data=await response.json();if(response.ok&&data.success&&data.whatsappBusiness)whatsappBusiness=String(data.whatsappBusiness).replace(/[^0-9]/g,"");}catch(e){}}
 async function loadPublicPrices(){
  try{
@@ -363,7 +359,7 @@ async function loadPublicPrices(){
    const standard=offers.find(o=>o.id===item.id+"-standard");
    return standard?{...item,offerId:standard.id}:item;
   });
-  saveCart();updateCount();renderCatalog();if(selectedService)renderPlans();
+  saveCart();updateCount();renderCatalog();if(selectedService)renderPlans();\n   if(new URLSearchParams(location.search).get("checkout")==="1"&&cart.length)openCheckout();
  }catch(e){showToast("Impossible de charger les formules. Réessayez.","error");}
 }
 renderCatalog();
