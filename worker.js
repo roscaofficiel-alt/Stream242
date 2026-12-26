@@ -1657,6 +1657,20 @@ export default {
       return json({ status: "ok" });
     }
 
+    // Portes d'entrée unifiées de STREAM242 : même application, espaces selon le rôle.
+    if (request.method === "GET" && !url.searchParams.has("__stream242_asset")) {
+      if (url.pathname === "/connexion" || url.pathname === "/connexion/") {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/client.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
+      if (url.pathname === "/administration" || url.pathname === "/administration/") {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/admin.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
+    }
+
     // Affichage des fichiers du site
     return env.ASSETS.fetch(request);
   }
