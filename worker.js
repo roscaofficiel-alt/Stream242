@@ -1353,6 +1353,7 @@ total: subscriptions.length,
             status,
             payment_status,
             activation_status,
+            is_test,
             created_at
           FROM orders
           ORDER BY created_at DESC
@@ -1377,6 +1378,7 @@ total: subscriptions.length,
             status: row.status,
             paymentStatus: row.payment_status,
             activationStatus: row.activation_status,
+            isTest: Number(row.is_test||0)===1,
             createdAt: row.created_at
           };
         });
