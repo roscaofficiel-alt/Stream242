@@ -123,7 +123,7 @@ function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section")
 async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
 function playIntro(title="STREAM242",force=false){
  return new Promise(resolve=>{
-  try{if(!force&&sessionStorage.getItem("stream242_intro_seen")){resolve();return}sessionStorage.setItem("stream242_intro_seen","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");resolve()},1150);}catch(e){resolve()}
+  try{if(!force&&sessionStorage.getItem("stream242_intro_seen")){resolve();return}sessionStorage.setItem("stream242_intro_seen","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");setTimeout(resolve,350)},4650);}catch(e){resolve()}
  });
 }
 function trackVisit(){
@@ -133,10 +133,10 @@ function trackVisit(){
   fetch("/api/analytics/visit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visitorId,path:"/client.html"})}).catch(()=>{});
  }catch(e){}
 }
-async function boot(){await loadPublic();await playIntro();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden")}}
-async function enterClient(){$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders();if(new URLSearchParams(location.search).get("return")==="checkout")location.href="index.html?checkout=1"}
+async function boot(){await loadPublic();await playIntro();try{const d=await api("/api/client/session");client=d.client;await enterClient()}catch{$("authView").classList.remove("hidden");setAuthMode(new URLSearchParams(location.search).get("mode")==="register"?"register":"login")}}
+async function enterClient(){const destination=new URLSearchParams(location.search).get("return");if(destination==="checkout"){location.replace("index.html?checkout=1");return}if(destination==="shop"){location.replace("index.html");return}$("authView").classList.add("hidden");$("clientView").classList.remove("hidden");$("welcomeName").textContent=client.firstName+" "+client.lastName;await loadOrders()}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("Connexion en cours...","success");try{const d=await api("/api/client/login",{method:"POST",body:JSON.stringify({whatsapp:$("loginPhone").value,pin:$("loginPin").value})});client=d.client;await enterClient()}catch(err){message(err.message)}});
-$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;message(d.message,"success");await playIntro("BIENVENUE "+client.firstName+" "+client.lastName,true);await enterClient()}catch(err){message(err.message)}});
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("regPin").value,p2=$("regPin2").value;if(p!==p2){message("Les deux PIN ne correspondent pas.");return}message("Création du compte...","success");try{const d=await api("/api/client/register",{method:"POST",body:JSON.stringify({firstName:$("regFirst").value,lastName:$("regLast").value,whatsapp:$("regPhone").value,pin:p})});client=d.client;message(d.message,"success");await enterClient()}catch(err){message(err.message)}});
 async function loadOrders(){try{const d=await api("/api/client/orders");orders=d.orders||[];renderOrders()}catch(err){$("ordersList").innerHTML='<div class="panel error">'+escapeHtml(err.message)+'</div>';$("latestOrder").innerHTML='<div class="panel" style="color:#999">Aucune commande à afficher.</div>'}}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function formatDate(v){if(!v)return "—";const d=new Date(String(v).replace(" ","T"));return Number.isNaN(d.getTime())?escapeHtml(v):d.toLocaleDateString("fr-FR")}
