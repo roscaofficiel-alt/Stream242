@@ -1455,15 +1455,17 @@ total: subscriptions.length,
         const result = await env.DB.prepare(`
           SELECT payments.id, payments.order_id, payments.customer_id, payments.amount_xaf,
             payments.method, payments.reference, payments.status, payments.paid_at,
-            customers.first_name, customers.last_name, customers.whatsapp
+            customers.first_name, customers.last_name, customers.whatsapp,
+            COALESCE(orders.is_test,0) AS is_test
           FROM payments LEFT JOIN customers ON customers.id = payments.customer_id
+          LEFT JOIN orders ON orders.id=payments.order_id
           ORDER BY payments.paid_at DESC, payments.created_at DESC
         `).all();
         return json({ success: true, payments: (result.results || []).map(row => ({
           id: row.id, orderId: row.order_id, customerId: row.customer_id,
           amount: Number(row.amount_xaf || 0), method: row.method, reference: row.reference,
           status: row.status, paidAt: row.paid_at, firstName: row.first_name || "",
-          lastName: row.last_name || "", whatsapp: row.whatsapp || ""
+          lastName: row.last_name || "", whatsapp: row.whatsapp || "", isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les paiements." }, 500); }
     }
