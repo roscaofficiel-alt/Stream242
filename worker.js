@@ -695,6 +695,34 @@ export default {
         return json({success:true,message:"Votre PIN a été modifié."},200,{"Set-Cookie":clientSessionCookie(token)});
       }catch{return json({error:"Impossible de modifier le PIN."},500);}
     }
+    if (url.pathname === "/api/client/renew" && request.method === "POST") {
+      const client=await getClientSession(request,env);
+      if(!client)return json({error:"Connectez-vous pour renouveler un abonnement."},401);
+      try{
+        const body=await request.json(),subscriptionId=String(body.subscriptionId||"");
+        if(!subscriptionId)return json({error:"Abonnement invalide."},400);
+        await ensureOrdersTable(env);await ensureOffersTable(env);await ensureServiceVisibilityTable(env);
+        const subscription=await env.DB.prepare(`SELECT s.id,s.order_id,s.service_id,s.service_name,s.duration,o.items_json
+          FROM subscriptions s JOIN orders o ON o.id=s.order_id
+          WHERE s.id=? AND o.customer_id=?`).bind(subscriptionId,client.id).first();
+        if(!subscription)return json({error:"Cet abonnement ne vous appartient pas ou n'existe plus."},404);
+        let oldItems=[];try{oldItems=JSON.parse(subscription.items_json||"[]");}catch{}
+        const original=oldItems.find(item=>String(item.id||"")===String(subscription.service_id)&&String(item.duration||"")===String(subscription.duration));
+        const offerId=String(original?.offerId||"");
+        if(!offerId)return json({error:"Cette ancienne offre ne peut pas être renouvelée automatiquement. Contactez notre assistance."},409);
+        const offer=await env.DB.prepare(`SELECT o.id,o.service_id,o.name,o.description,p.price_xaf
+          FROM offers o JOIN offer_prices p ON p.offer_id=o.id
+          JOIN service_visibility v ON v.service_id=o.service_id AND v.is_enabled=1
+          WHERE o.id=? AND o.active=1 AND p.duration=? AND p.price_xaf>0`).bind(offerId,subscription.duration).first();
+        if(!offer)return json({error:"Cette formule n'est plus disponible au même tarif. Contactez notre assistance."},409);
+        const id=crypto.randomUUID(),price=Number(offer.price_xaf||0);
+        const item={id:offer.service_id,offerId:offer.id,name:offer.name,description:offer.description||"",duration:subscription.duration,price};
+        await env.DB.prepare(`INSERT INTO orders (id,customer_id,first_name,last_name,whatsapp,items_json,total_xaf,is_test)
+          VALUES (?,?,?,?,?,?,?,?)`).bind(id,client.id,client.firstName,client.lastName,client.whatsapp,JSON.stringify([item]),price,client.isTest?1:0).run();
+        return json({success:true,orderId:id,total:price,items:[item],message:"Votre demande de renouvellement a été enregistrée."},201);
+      }catch{return json({error:"Impossible d'enregistrer le renouvellement."},500);}
+    }
+
     if (url.pathname === "/api/client/orders" && request.method === "GET") {
       const client=await getClientSession(request,env);if(!client)return json({error:"Connectez-vous pour consulter vos commandes."},401);
       try{
