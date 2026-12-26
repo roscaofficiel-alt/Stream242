@@ -608,19 +608,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Diagnostic
-    if (
-      url.pathname === "/api/admin/diagnostic" &&
-      request.method === "GET"
-    ) {
-      return json({
-        diagnostic: true,
-        ADMIN_USERNAME: Boolean(env.ADMIN_USERNAME),
-        ADMIN_PASSWORD: Boolean(env.ADMIN_PASSWORD),
-        ADMIN_SESSION_SECRET: Boolean(env.ADMIN_SESSION_SECRET)
-      });
-    }
-
     if (url.pathname === "/api/public-settings" && request.method === "GET") {
       try { await ensureSettingsTable(env); const row = await env.DB.prepare("SELECT setting_value FROM app_settings WHERE setting_key='whatsapp_business'").first(); return json({ success:true, whatsappBusiness:row?.setting_value||"242067224345" }); }
       catch { return json({ error:"Paramètres indisponibles." },500); }
