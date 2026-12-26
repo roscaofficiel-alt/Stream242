@@ -16,6 +16,9 @@
     }
   ],
   "previews": {
+    "vars": {
+      "ADMIN_USERNAME": "preview-owner"
+    },
     "d1_databases": [
       {
         "binding": "DB",
