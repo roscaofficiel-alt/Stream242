@@ -1225,23 +1225,11 @@ export default {
 
         const result = await env.DB.prepare(`
           SELECT
-            id,
-            order_id,
-            service_id,
-            service_name,
-            duration,
-            first_name,
-            last_name,
-            whatsapp,
-            activation_date,
-            expiration_date,
-            price_xaf,
-            reminder_sent_at,
-            stock_profile_id,
-            stock_profile_label,
-            created_at
-          FROM subscriptions
-          ORDER BY expiration_date ASC
+            s.id,s.order_id,s.service_id,s.service_name,s.duration,s.first_name,s.last_name,s.whatsapp,
+            s.activation_date,s.expiration_date,s.price_xaf,s.reminder_sent_at,s.stock_profile_id,s.stock_profile_label,s.created_at,
+            COALESCE(o.is_test,0) AS is_test
+          FROM subscriptions s LEFT JOIN orders o ON o.id=s.order_id
+          ORDER BY s.expiration_date ASC
         `).all();
 
         const now = Date.now();
@@ -1278,6 +1266,7 @@ export default {
             stockProfileId: row.stock_profile_id,
             stockProfileLabel: row.stock_profile_label,
             reminderSentAt: row.reminder_sent_at,
+            isTest:Number(row.is_test||0)===1,
             createdAt: row.created_at
           };
         });
