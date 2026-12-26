@@ -1410,21 +1410,39 @@ total: subscriptions.length,
       if (!(await requireAdmin(request, env))) return json({ error: "Accès non autorisé." }, 401);
       try {
         await ensureOrdersTable(env);
+        await ensureClientAuthTables(env);
         const result = await env.DB.prepare(`
           SELECT customers.id, customers.first_name, customers.last_name, customers.whatsapp,
-            customers.created_at, customers.updated_at,
+            customers.created_at, customers.updated_at, client_auth.customer_id AS account_id,
+            COALESCE(client_auth.is_test,0) AS is_test,
             COUNT(DISTINCT orders.id) AS orders_count,
             COALESCE(SUM(CASE WHEN orders.payment_status = 'confirmed' AND COALESCE(orders.is_test,0)=0 THEN orders.total_xaf ELSE 0 END), 0) AS paid_total,
             MAX(orders.created_at) AS last_order_at
-          FROM customers LEFT JOIN orders ON orders.customer_id = customers.id
+          FROM customers
+          LEFT JOIN client_auth ON client_auth.customer_id=customers.id
+          LEFT JOIN orders ON orders.customer_id = customers.id
           GROUP BY customers.id ORDER BY customers.updated_at DESC, customers.created_at DESC
         `).all();
         return json({ success: true, customers: (result.results || []).map(row => ({
           id: row.id, firstName: row.first_name, lastName: row.last_name, whatsapp: row.whatsapp,
           createdAt: row.created_at, updatedAt: row.updated_at, ordersCount: Number(row.orders_count || 0),
-          paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at
+          paidTotal: Number(row.paid_total || 0), lastOrderAt: row.last_order_at,
+          hasClientAccount:Boolean(row.account_id), isTest:Number(row.is_test||0)===1
         })) });
       } catch (error) { return json({ error: "Impossible de récupérer les clients." }, 500); }
+    }
+
+    if (url.pathname === "/api/admin/customers/test-mode" && request.method === "POST") {
+      const session=await getSessionPayload(request,env.ADMIN_SESSION_SECRET||"");
+      if(!session||session.role!=="owner")return json({error:"Seul le propriétaire peut modifier le mode test."},403);
+      try{
+        const body=await request.json(),customerId=String(body.customerId||""),enabled=body.enabled===true;
+        if(!customerId)return json({error:"Client invalide."},400);
+        await ensureClientAuthTables(env);
+        const result=await env.DB.prepare("UPDATE client_auth SET is_test=?,updated_at=CURRENT_TIMESTAMP WHERE customer_id=?").bind(enabled?1:0,customerId).run();
+        if(!result.meta?.changes)return json({error:"Ce client n'a pas encore de compte client."},404);
+        return json({success:true,isTest:enabled});
+      }catch{return json({error:"Impossible de modifier le mode test."},500);}
     }
 
     // Historique des paiements
