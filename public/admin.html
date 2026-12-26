@@ -507,10 +507,11 @@ async function loadTeam(){
     data.admins.forEach(admin=>{
       const card=document.createElement("article");card.className="finance-panel";
       const head=document.createElement("div");head.className="topline";const title=document.createElement("div");addText(title,"strong",admin.displayName);addText(title,"small","Identifiant : "+admin.username);const status=document.createElement("span");status.className="status "+(admin.active?"status-good":"status-neutral");status.textContent=admin.active?"Actif":"Désactivé";head.append(title,status);card.append(head);
-      addText(card,"p","Accès : "+admin.permissions.map(p=>permissionLabels[p]||p).join(", "));
+      addText(card,"p","Autorisations accordées :");
       const controls=document.createElement("div");controls.className="team-permissions";
-      Object.entries(permissionLabels).forEach(([key,label])=>{const wrap=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.checked=admin.permissions.includes(key);input.disabled=!admin.active;input.addEventListener("change",()=>updateTeamPermissions(admin.id,controls));wrap.append(input,document.createTextNode(" "+label));wrap.dataset.permission=key;controls.append(wrap);});
+      Object.entries(permissionLabels).forEach(([key,label])=>{const wrap=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.checked=admin.permissions.includes(key);input.disabled=!admin.active;wrap.append(input,document.createTextNode(" "+label));wrap.dataset.permission=key;controls.append(wrap);});
       card.append(controls);
+      if(admin.active){const save=document.createElement("button");save.type="button";save.textContent="Enregistrer les autorisations";save.addEventListener("click",()=>updateTeamPermissions(admin.id,controls));card.append(save);}
       const disable=document.createElement("button");disable.type="button";disable.className="secondary";disable.textContent=admin.active?"Désactiver cet accès":"Accès désactivé";disable.disabled=!admin.active;disable.addEventListener("click",()=>disableTeamAdmin(admin.id));card.append(disable);host.append(card);
     });
   }catch(e){host.replaceChildren();error.textContent=e.message||"Erreur de chargement.";}
