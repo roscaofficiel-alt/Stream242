@@ -897,8 +897,8 @@ function renderCustomers(customers){
     }else addText(body,"p","Aucun abonnement activé pour ce client.");
     const accountRow=document.createElement("div");accountRow.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px";
     addText(accountRow,"span",c.hasClientAccount?(c.isTest?"Compte de test":"Compte client actif"):"Aucun compte client créé","status "+(c.isTest?"status-wait":c.hasClientAccount?"status-good":"status-neutral"));
-    if(c.hasClientAccount){const testButton=document.createElement("button");testButton.type="button";testButton.className="secondary";testButton.textContent=c.isTest?"Désactiver le mode test":"Activer le mode test";testButton.addEventListener("click",()=>setCustomerTestMode(c.id,!c.isTest,testButton));accountRow.appendChild(testButton);}
-    else{const approveButton=document.createElement("button");approveButton.type="button";approveButton.className="secondary";approveButton.textContent="Autoriser le compte client";approveButton.addEventListener("click",()=>approveCustomerRegistration(c.id,approveButton));accountRow.appendChild(approveButton);}
+    if(currentAdmin.role==="owner"&&c.hasClientAccount){const testButton=document.createElement("button");testButton.type="button";testButton.className="secondary";testButton.textContent=c.isTest?"Désactiver le mode test":"Activer le mode test";testButton.addEventListener("click",()=>setCustomerTestMode(c.id,!c.isTest,testButton));accountRow.appendChild(testButton);}
+    else if(currentAdmin.role==="owner"&&!c.hasClientAccount){const approveButton=document.createElement("button");approveButton.type="button";approveButton.className="secondary";approveButton.textContent="Autoriser le compte client";approveButton.addEventListener("click",()=>approveCustomerRegistration(c.id,approveButton));accountRow.appendChild(approveButton);}
     body.append(accountRow);
     card.append(head,body);list.appendChild(card);
   });
