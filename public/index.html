@@ -251,7 +251,7 @@ function makeSummary(){
 async function openCheckout(){
  if(!cart.length){showToast("Votre panier est vide","warning");return;}
  try{
-  const response=await fetch("/api/client/session");const data=await response.json();
+  const response=await fetch("/api/client/session",{credentials:"same-origin",cache:"no-store",signal:(()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);return c.signal})()});const data=await response.json();
   if(!response.ok||!data.success||!data.client){location.href="client.html?return=checkout";return;}
   currentClient=data.client;
   document.getElementById("checkoutIdentity").innerHTML='<div class="summary-line"><span>Client</span><strong>'+escapeText(currentClient.firstName+" "+currentClient.lastName)+'</strong></div><div class="summary-line"><span>WhatsApp</span><strong>'+escapeText(currentClient.whatsapp)+'</strong></div>';
@@ -382,7 +382,7 @@ async function openAccountSection(section){
  title.textContent="Mon abonnement";const subs=accountOrders.flatMap(o=>o.subscriptions?.length?o.subscriptions.map(x=>({...x,orderStatus:o.status})):(o.items||[]).map(x=>({serviceName:x.name,duration:x.duration,status:o.status==="confirmed"?"confirmed":"pending",orderStatus:o.status})));
  content.innerHTML=subs.length?subs.map(x=>'<article class="account-sub"><h3>'+escapeText(x.serviceName||"Abonnement")+' · '+escapeText(x.duration||"")+'</h3><span class="account-status '+(["active","expiring"].includes(x.status)?"active":"")+'">'+(x.status==="active"?"Actif":x.status==="expiring"?"Expire bientôt":x.status==="expired"?"Expiré":x.orderStatus==="confirmed"?"Confirmé — activation en attente":"En attente de confirmation")+'</span><p>Date d’activation : '+escapeText(x.activationDate||"À confirmer")+'<br>Date d’expiration : '+escapeText(x.expirationDate||"À confirmer")+'</p><p>'+(x.status==="active"?"Votre abonnement est activé. Bonne expérience sur STREAM242 !":x.orderStatus==="confirmed"?"Votre paiement est confirmé. L’activation sera affichée ici dès qu’elle sera effectuée.":"Votre commande est en attente de confirmation.")+'</p></article>').join(""):'<p style="color:#999">Aucun abonnement pour le moment. Vos abonnements apparaîtront ici après votre commande.</p>';
 }
-async function logoutClient(){try{await fetch("/api/client/logout",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"})}catch{}location.replace("client.html?mode=login")}
+async function logoutClient(){try{const response=await fetch("/api/client/logout",{method:"POST",credentials:"same-origin",cache:"no-store"});if(!response.ok)throw new Error();location.replace("/client.html?mode=login")}catch{showToast("Déconnexion impossible. Vérifiez votre connexion et réessayez.","error")}}
 document.addEventListener("click",event=>{if(!event.target.closest(".header-actions"))document.getElementById("clientMenu")?.classList.remove("show")});
 async function loadPublicSettings(){try{const response=await fetch("/api/public-settings");const data=await response.json();if(response.ok&&data.success&&data.whatsappBusiness)whatsappBusiness=String(data.whatsappBusiness).replace(/[^0-9]/g,"");}catch(e){}}
 async function loadPublicPrices(){
