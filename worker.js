@@ -674,7 +674,7 @@ export default {
         await env.DB.prepare("INSERT OR IGNORE INTO client_registration_events (customer_id,registered_at) SELECT customer_id,created_at FROM client_auth WHERE customer_id=?").bind(customerId).run();
         const token=await createClientSession(env.ADMIN_SESSION_SECRET||"",customerId,1),client={id:customerId,firstName:existing?.first_name||firstName,lastName:existing?.last_name||lastName,whatsapp};
         return json({success:true,client:clientPublicData(client),message:"Compte créé. Conservez votre PIN à 6 chiffres et ne le partagez avec personne."},201,{"Set-Cookie":clientSessionCookie(token)});
-      } catch{return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
+      } catch(error){ console.error("CLIENT_REGISTER_ERROR", error?.stack || error?.message || String(error)); return json({error:"Impossible de créer le compte. Vérifiez le numéro WhatsApp ou contactez l'assistance."},500);}
     }
 
     if (url.pathname === "/api/client/login" && request.method === "POST") {
