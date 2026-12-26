@@ -123,7 +123,7 @@ function showSection(name){["home","orders","profile"].forEach(x=>$(x+"Section")
 async function loadPublic(){try{const d=await api("/api/public-settings");whatsappBusiness=String(d.whatsappBusiness||"").replace(/[^0-9]/g,"")}catch{}}
 function playIntro(title="STREAM242",force=false){
  return new Promise(resolve=>{
-  try{if(!force&&sessionStorage.getItem("stream242_intro_seen")){resolve();return}sessionStorage.setItem("stream242_intro_seen","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");setTimeout(resolve,350)},4650);}catch(e){resolve()}
+  try{if(!force&&sessionStorage.getItem("stream242_intro_seen_v2")){resolve();return}sessionStorage.setItem("stream242_intro_seen_v2","1");const splash=$("introSplash"),label=$("introTitle");if(!splash){resolve();return}label.textContent=title;splash.classList.add("show");setTimeout(()=>{splash.classList.remove("show");setTimeout(resolve,350)},4650);}catch(e){resolve()}
  });
 }
 function trackVisit(){
