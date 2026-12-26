@@ -44,7 +44,7 @@ main{padding:35px 6% 65px}
 footer{border-top:1px solid #242424;padding:25px 6%;color:#777;font-size:12px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 footer strong{color:white}
 .overlay{position:fixed;inset:0;background:#000c;z-index:10;display:none;align-items:center;justify-content:center;padding:15px}
-.overlay.show{display:flex}
+.overlay.show{display:flex;animation:overlayEnter .24s cubic-bezier(.2,.7,.2,1) both}.overlay.show .modal{animation:modalEnter .3s cubic-bezier(.2,.7,.2,1) both}.overlay.closing{animation:overlayExit .18s ease both}.overlay.closing .modal{animation:modalExit .18s ease both}
 .modal{background:#151515;border:1px solid #333;border-radius:15px;width:100%;max-width:460px;padding:24px;max-height:90vh;overflow:auto;box-shadow:0 20px 70px #000}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .modal-head h2{font-size:20px;margin:0}
@@ -107,7 +107,13 @@ body.booting>header,body.booting>.hero,body.booting>main,body.booting>footer,bod
 .intro-splash.welcome-mode .intro-caption .welcome-brand-label{order:2;font-size:10px;letter-spacing:3px;color:#c6a7a9}
 .intro-splash.welcome-mode .intro-caption span:last-child{order:4;font-size:11px;letter-spacing:1.5px;color:#d5bfc1}
 .intro-splash.welcome-mode .intro-caption{display:contents}
-@media(prefers-reduced-motion:reduce){.intro-splash:before,.intro-splash:after,.intro-splash.cinematic .intro-logo,.intro-caption{animation:none!important}.intro-splash.cinematic .intro-logo{opacity:1;transform:none}.intro-caption{opacity:1}}</style>
+@media(prefers-reduced-motion:reduce){.intro-splash:before,.intro-splash:after,.intro-splash.cinematic .intro-logo,.intro-caption{animation:none!important}.intro-splash.cinematic .intro-logo{opacity:1;transform:none}.intro-caption{opacity:1}}
+@keyframes overlayEnter{from{opacity:0}to{opacity:1}}
+@keyframes modalEnter{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes overlayExit{from{opacity:1}to{opacity:0}}
+@keyframes modalExit{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.99)}}
+@media(prefers-reduced-motion:reduce){.overlay.show,.overlay.show .modal,.overlay.closing,.overlay.closing .modal{animation:none!important}}
+</style>
 </head>
 <body class="booting">
 <div id="introSplash" class="intro-splash" aria-hidden="true"><div><div class="intro-logo">STREAM<span>242</span></div><span class="intro-caption" hidden>VOTRE EXPÉRIENCE COMMENCE ICI</span></div></div>
@@ -225,7 +231,7 @@ function openService(id){
  selectedOffer=null;selectedDuration="1 mois";
  document.getElementById("modalTitle").textContent=selectedService.name;
  document.getElementById("modalDescription").textContent="Choisissez une formule puis sa durée.";
- renderPlans();document.getElementById("serviceOverlay").classList.add("show");
+ renderPlans();showModal("serviceOverlay");
 }
 function renderPlans(){
  const host=document.getElementById("plans");
@@ -250,7 +256,7 @@ function addToCart(){
  saveCart();updateCount();closeModal("serviceOverlay");showToast("Formule ajoutée au panier");
 }
 function updateCount(){document.getElementById("cartCount").textContent=cart.length;}
-function openCart(){renderCart();document.getElementById("cartOverlay").classList.add("show");}
+function openCart(){renderCart();showModal("cartOverlay");}
 function renderCart(){
  const area=document.getElementById("cartContent");
  if(!cart.length){
@@ -281,7 +287,7 @@ async function openCheckout(){
   document.getElementById("checkoutIdentity").innerHTML='<div class="summary-line"><span>Client</span><strong>'+escapeText(currentClient.firstName+" "+currentClient.lastName)+'</strong></div><div class="summary-line"><span>WhatsApp</span><strong>'+escapeText(currentClient.whatsapp)+'</strong></div>';
   document.getElementById("checkoutSummary").innerHTML=makeSummary();
   document.getElementById("formError").style.display="none";
-  closeModal("cartOverlay");document.getElementById("checkoutOverlay").classList.add("show");
+  closeModal("cartOverlay");showModal("checkoutOverlay");
  }catch(e){location.href="client.html?return=checkout";}
 }
 document.getElementById("checkoutForm").addEventListener("submit",async function(event){
@@ -353,7 +359,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   document.getElementById("whatsappOrderButton").href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(message);
   cart=[];saveCart();updateCount();
   closeModal("checkoutOverlay");
-  document.getElementById("successOverlay").classList.add("show");
+  showModal("successOverlay");
   document.getElementById("checkoutForm").reset();
  }catch(err){
   cart=submittedCart;saveCart();updateCount();
@@ -368,7 +374,9 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
 function escapeText(value){
  return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
-function closeModal(id){document.getElementById(id).classList.remove("show");}
+const overlayTimers=Object.create(null);
+function showModal(id){const overlay=document.getElementById(id);if(!overlay)return;clearTimeout(overlayTimers[id]);overlay.classList.remove("closing");overlay.classList.add("show");}
+function closeModal(id){const overlay=document.getElementById(id);if(!overlay)return;clearTimeout(overlayTimers[id]);if(!overlay.classList.contains("show"))return;overlay.classList.add("closing");overlayTimers[id]=setTimeout(()=>overlay.classList.remove("show","closing"),180);}
 function outsideClose(event,id){if(event.target.id===id)closeModal(id);}
 let toastTimer;
 function showToast(message,type="success"){
