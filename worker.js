@@ -715,6 +715,43 @@ export default {
     }
 
 
+    if (url.pathname === "/api/admin/restore" && request.method === "POST") {
+      const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
+      if (!payload || payload.role !== "owner" || !(await requireAdmin(request,env))) return json({error:"Réservé au propriétaire."},403);
+      try {
+        const body = await request.json();
+        const allowed = new Set(["orders","customers","finance","stock"]);
+        const selected = Array.isArray(body.categories) ? [...new Set(body.categories.filter(x => allowed.has(x)))] : [];
+        if (!selected.length) return json({error:"Sélectionne au moins une rubrique à réinitialiser."},400);
+        await ensureOrdersTable(env);
+        await ensureFinanceTable(env);
+        await ensureStockTables(env);
+        const statements = [];
+        if (selected.includes("orders")) {
+          statements.push(
+            env.DB.prepare("DELETE FROM order_history"),
+            env.DB.prepare("DELETE FROM subscriptions"),
+            env.DB.prepare("DELETE FROM payments"),
+            env.DB.prepare("DELETE FROM orders"),
+            env.DB.prepare("DELETE FROM sqlite_sequence WHERE name='order_history'")
+          );
+        }
+        if (selected.includes("customers")) statements.push(env.DB.prepare("DELETE FROM customers"));
+        if (selected.includes("finance")) statements.push(env.DB.prepare("DELETE FROM finance_entries"));
+        if (selected.includes("stock")) statements.push(
+          env.DB.prepare("DELETE FROM stock_rental_history"),
+          env.DB.prepare("DELETE FROM stock_profiles"),
+          env.DB.prepare("DELETE FROM stock_accounts")
+        );
+        await env.DB.batch(statements);
+        return json({success:true,message:"Réinitialisation effectuée.",categories:selected});
+      } catch(error) {
+        const detail=String(error?.message||error||"Erreur inconnue").slice(0,200);
+        console.error("STREAM242 restore error:",detail);
+        return json({error:"Réinitialisation impossible : "+detail},500);
+      }
+    }
+
     if (url.pathname === "/api/admin/team" && (request.method === "GET" || request.method === "POST" || request.method === "PUT" || request.method === "DELETE")) {
       const payload = await getSessionPayload(request, env.ADMIN_SESSION_SECRET || "");
       if (!payload || payload.role !== "owner" || !(await requireAdmin(request,env))) return json({error:"Réservé au propriétaire."},403);
