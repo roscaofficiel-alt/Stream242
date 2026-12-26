@@ -144,7 +144,7 @@ footer strong{color:white}
   <h3 style="text-align:center">Commande enregistrée !</h3>
   <p class="success-message" id="successText"></p>
   <div class="order-summary" id="successSummary"></div>
-  <p class="success-message">Pour poursuivre votre commande et finaliser le paiement, contactez notre agent sur WhatsApp. Votre commande reste en attente jusqu’à vérification du paiement.</p>
+  <p class="success-message">Pour poursuivre votre commande et finaliser le paiement, contactez notre agent sur WhatsApp. Votre commande reste en attente jusqu’à confirmation par notre équipe.</p>
   <a id="whatsappOrderButton" class="primary" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Continuer sur WhatsApp</a>
   <button class="secondary" style="width:100%;margin-top:10px" onclick="closeModal('successOverlay')">Retour à la boutique</button>
  </div>
@@ -320,7 +320,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
    '<div class="summary-line"><span>Client</span><span>'+escapeText(firstName+" "+lastName)+'</span></div>'+
    '<div class="summary-line"><span>WhatsApp</span><span>'+escapeText(phone)+'</span></div>'+
    '<div class="summary-line"><span>Référence</span><strong>'+escapeText(result.orderId)+'</strong></div>'+
-   '<div class="summary-line"><span>Statut</span><strong>En attente de paiement</strong></div>';
+   '<div class="summary-line"><span>Statut</span><strong>En attente de confirmation</strong></div>';
   document.getElementById("whatsappOrderButton").href="https://wa.me/"+whatsappBusiness+"?text="+encodeURIComponent(message);
   cart=[];saveCart();updateCount();
   closeModal("checkoutOverlay");
